@@ -68,6 +68,8 @@
 3. Fall back to `search_code` or raw `Grep` only for literal/non-code text, or when `check_index_coverage`/`index_status` shows the graph doesn't cover the file.
 4. If `codebase-memory` is unavailable or fails to connect this session, fall back to `Explore`/`Grep` as normal — don't block on it.
 
+Enforcement: a PreToolUse hook (`.agent/scripts/health/block_grep_search.sh`) asks for confirmation when a Bash command invokes `grep`/`rg`/`ag` directly as a codebase text search — at the start of a line, after `;`, `&`/`&&`, `||`, a backtick, `(` or `$(`, or behind `sudo`/`xargs`/`exec`/`time`/`nohup`. It deliberately does **not** fire on a single-pipe filter `cmd | grep x`: filtering another command's output (e.g. `ls dir | grep foo`) is not a codebase search, so it needs no confirmation. `git grep` and `rtk proxy grep` are also not intercepted.
+
 Full tool reference and workflow patterns: `.agent/skills/codebase-memory-patterns/SKILL.md`.
 
 ---

@@ -19,10 +19,12 @@ cmd="$(printf '%s' "$input" | jq -r '.tool_input.command // ""')"
 # Matches grep/egrep/fgrep/rg/ag when they appear as the command being invoked (start of the
 # string, after a shell separator/subshell opener, or after a common wrapper like sudo/xargs),
 # not as an arbitrary substring elsewhere in the line (e.g. "docker tag", "average", a quoted
-# string). Deliberately does not catch `git grep`, `rtk proxy grep` (an explicit, deliberate
-# escape hatch — see CLAUDE.md/RTK.md), or grep invoked from inside a nested shell string
+# string). A single pipe is deliberately NOT a separator here: `cmd | grep x` only filters
+# another command's output and is not a codebase text search. `||` (or-list) still is one.
+# Deliberately does not catch `git grep`, `rtk proxy grep` (an explicit, deliberate escape
+# hatch — see CLAUDE.md/RTK.md), or grep invoked from inside a nested shell string
 # (bash -c "grep ...") — documented limitation, not a detection this hook attempts.
-pattern='(^|[;&|`(]|\$\(|\bsudo[[:space:]]+|\bxargs[[:space:]]+|\bexec[[:space:]]+|\btime[[:space:]]+|\bnohup[[:space:]]+)[[:space:]]*(grep|egrep|fgrep|rg|ag)([[:space:]]|$)'
+pattern='(^|[;&`(]|\|\||\$\(|\bsudo[[:space:]]+|\bxargs[[:space:]]+|\bexec[[:space:]]+|\btime[[:space:]]+|\bnohup[[:space:]]+)[[:space:]]*(grep|egrep|fgrep|rg|ag)([[:space:]]|$)'
 
 reason="This Bash command invokes grep/rg/ag directly for a text search. Before running it, check whether the codebase-memory MCP server already covers this need (search_code for literal/plain-text search, or search_graph/trace_path/query_graph/get_architecture for structural code search and callers/callees), since it usually gives richer, graph-enriched results. Use grep/rg/ag only when no connected MCP server provides the capability, the index doesn't cover the file, or you need a literal/non-code text match. If that is already true here, explain why to the user and proceed."
 
