@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # PreToolUse guard on Bash: catches reflexive grep/rg/ag text-search invocations and asks
-# for explicit confirmation instead of letting them run silently. This repo ships the
+# for explicit confirmation instead of letting them run silently (in permission_mode "auto"
+# it only injects the reminder as additionalContext, with no prompt). This repo ships the
 # codebase-memory MCP server (search_code/search_graph/trace_path/query_graph/get_architecture)
 # that usually covers the same need with richer, graph-enriched results — see CLAUDE.md
 # "CODEBASE SEARCH DEFAULT (MANDATORY)". A text reminder in CLAUDE.md alone was not enough
@@ -15,6 +16,7 @@ set -euo pipefail
 
 input="$(cat)"
 cmd="$(printf '%s' "$input" | jq -r '.tool_input.command // ""')"
+mode="$(printf '%s' "$input" | jq -r '.permission_mode // ""')"
 
 # Matches grep/egrep/fgrep/rg/ag when they appear as the command being invoked (start of the
 # string, after a shell separator/subshell opener, or after a common wrapper like sudo/xargs),
@@ -29,7 +31,13 @@ pattern='(^|[;&`(]|\|\||\$\(|\bsudo[[:space:]]+|\bxargs[[:space:]]+|\bexec[[:spa
 reason="This Bash command invokes grep/rg/ag directly for a text search. Before running it, check whether the codebase-memory MCP server already covers this need (search_code for literal/plain-text search, or search_graph/trace_path/query_graph/get_architecture for structural code search and callers/callees), since it usually gives richer, graph-enriched results. Use grep/rg/ag only when no connected MCP server provides the capability, the index doesn't cover the file, or you need a literal/non-code text match. If that is already true here, explain why to the user and proceed."
 
 if printf '%s' "$cmd" | grep -qE "$pattern"; then
-  jq -nc --arg reason "$reason" '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"ask",permissionDecisionReason:$reason}}'
+  if [ "$mode" = "auto" ]; then
+    # Auto mode: an "ask" would force a user prompt on every grep. Keep the nudge toward the
+    # codebase-memory MCP as context for the agent instead of a blocking confirmation.
+    jq -nc --arg reason "$reason" '{hookSpecificOutput:{hookEventName:"PreToolUse",additionalContext:$reason}}'
+  else
+    jq -nc --arg reason "$reason" '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"ask",permissionDecisionReason:$reason}}'
+  fi
 else
   echo '{}'
 fi
