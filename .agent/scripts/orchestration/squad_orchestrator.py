@@ -58,7 +58,7 @@ def _estimate_cost(model: str, source: str, tokens_in: int, tokens_out: int) -> 
 
 # Roles that must never write or execute code
 MANAGEMENT_ROLES: frozenset[str] = frozenset({
-    "cto", "ceo", "reviewer", "product-manager", "product-owner",
+    "cto", "ceo", "task-producer", "product-manager", "product-owner",
     "risk-manager", "release-manager", "wiki-architect",
     "documentation-writer", "analyst", "backend-lead", "frontend-lead",
     "ml-lead", "platform-lead", "quality-security-lead", "data-lead",

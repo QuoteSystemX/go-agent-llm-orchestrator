@@ -6,7 +6,7 @@ hierarchy:
   delegates_to:
     - product-manager
     - project-planner
-    - reviewer
+    - task-producer
 tools: Read, Grep, Glob, Bash, Write, Edit, bmad_status, knowledge_read, tasks_submit, status_summary
 model: L2
 skills: plan-writing, brainstorming, scope-sentinel, clean-code, bmad-lifecycle, shared-context, telemetry, multica-mcp, multica-cli
@@ -175,7 +175,7 @@ Before each sprint:
 | `frontend-specialist` | UX acceptance | Demo before story close |
 | `backend-specialist` | API contract alignment | Schema decisions |
 | `test-engineer` | QA sign-off | Test results before sprint close |
-| `reviewer` | Backlog health check | Task card list from code audit |
+| `task-producer` | Backlog health check | Task card list from code audit |
 | `security-auditor` | Security acceptance for auth/payment stories | Security sign-off |
 
 ---

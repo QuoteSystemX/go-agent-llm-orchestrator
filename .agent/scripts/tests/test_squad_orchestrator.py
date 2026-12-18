@@ -156,9 +156,16 @@ class TestToolSandboxEnforcement(unittest.TestCase):
             sandbox.check("write_file")
 
     def test_management_role_blocks_bash(self):
-        sandbox = ToolSandbox("reviewer")
+        sandbox = ToolSandbox("task-producer")
         with self.assertRaises(PermissionError):
             sandbox.check("Bash")
+
+    def test_code_reviewer_is_not_a_management_role(self):
+        # The code/PR reviewer runs audit scripts (Bash) and may edit files; the
+        # task-producing role is the one restricted above.
+        sandbox = ToolSandbox("reviewer")
+        sandbox.check("Bash")  # must not raise
+        sandbox.check("write_file")  # must not raise
 
     def test_specialist_role_allows_write(self):
         sandbox = ToolSandbox("go-specialist")

@@ -101,7 +101,7 @@ AGENT_DEFAULT_TOOLS: dict[str, str] = {
     "penetration-tester":     "Read, Bash, Grep, Glob",
     "explorer-agent":         "Read, Bash, Grep, Glob",
     "git-master":             "Read, Bash, Grep, Glob",
-    "reviewer":               "Read, Bash, Grep, Glob, Write",
+    "task-producer":          "Read, Bash, Grep, Glob, Write",
     "documentation-writer":   "Read, Write, Edit, Grep, Glob",
     "wiki-architect":         "Read, Write, Edit, Grep, Glob",
     "rest-api-designer":      "Read, Write, Edit, Grep, Glob",
@@ -116,7 +116,7 @@ AGENT_DEFAULT_TOOLS: dict[str, str] = {
     "chaos-monkey":           "Read, Bash, Grep, Glob",
     "cto":                    "Read, Write, Edit, Grep, Glob, Agent",
     "ethics-auditor":         "Read, Grep, Glob",
-    "maintainer":             "Read, Write, Edit, Bash, Grep, Glob",
+    "reviewer":               "Read, Write, Edit, Bash, Grep, Glob",
     "red-team":               "Read, Bash, Grep, Glob",
     "release-manager":        "Read, Write, Edit, Bash, Grep, Glob",
     "risk-manager":           "Read, Write, Edit, Grep, Glob",
@@ -180,7 +180,7 @@ AGENT_SKILL_EXTRAS: dict[str, list[str]] = {
     "database-architect":     ["postgres-best-practices", "turso-db", "supabase-postgres-best-practices"],
     "data-engineer":          ["nextflow-development"],
     "archivist":              ["semantic-search"],
-    "reviewer":               ["verification-before-completion", "requesting-code-review"],
+    "task-producer":          ["verification-before-completion", "requesting-code-review"],
     "prompt-specialist":      ["prompts-best-practices", "skill-creator",
                                "agent-development", "command-development"],
     "visual-designer":        ["visual-explainer"],
@@ -245,7 +245,7 @@ CLAUDE_KEYBINDINGS = [
     {"key": "ctrl+shift+o", "command": "/orchestrate"},
     {"key": "ctrl+shift+d", "command": "/debug"},
     {"key": "ctrl+shift+s", "command": "/status"},
-    {"key": "ctrl+shift+r", "command": "/reviewer"},
+    {"key": "ctrl+shift+r", "command": "/task-producer"},
     {"key": "ctrl+shift+t", "command": "/test"},
     {"key": "ctrl+shift+c", "command": "/create"},
     {"key": "ctrl+shift+g", "command": "/dag-run"},
@@ -302,6 +302,52 @@ def skill_exists(skill_name: str) -> bool:
 # Builders
 # ---------------------------------------------------------------------------
 
+def resolve_agent_name(src_path: Path, target: str, is_workflow: bool = False) -> str:
+    """The `name:` a generated agent file carries.
+
+    Workflow-derived agents get the target's `workflow_prefix` (`wf-` for claude) so
+    the name matches the output filename and the documented `@wf-<name>` form, and
+    never collides with a specialist that shares the bare name (e.g. a workflow named like an agent).
+    Slash-command names (`.claude/commands/<name>.md`) are NOT prefixed.
+    """
+    name = parse_frontmatter(src_path.read_text(encoding="utf-8"))[0].get("name", src_path.stem)
+    if is_workflow:
+        prefix = TARGETS[target].get("workflow_prefix", "")
+        if prefix and not name.startswith(prefix):
+            name = prefix + name
+    return name
+
+
+def assert_unique_agent_names(entries: list) -> None:
+    """Fail the run (exit 1) when generated agents of one target collide.
+
+    `entries` is a list of `(name, out_path, src_path)`. Two kinds of collision are fatal:
+    - the same `name:` (compared case-insensitively): Claude Code resolves agents by name,
+      so a duplicate silently shadows one definition with the other;
+    - the same output path: two source agents in different category folders with the same
+      filename would silently overwrite each other (`out_path = agents_out / src.name`).
+
+    Runs before any file is written and also in `--check` mode. A subset run (`--agent`,
+    `--profile`) compares only the generated subset, not the whole source tree.
+    """
+    seen_names: dict[str, tuple] = {}
+    seen_paths: dict[Path, tuple] = {}
+    clashes = []
+    for name, out_path, src_path in entries:
+        key = name.lower()
+        if key in seen_names:
+            prev_name, prev_src = seen_names[key]
+            clashes.append(f"  name '{name}' (also '{prev_name}'): {prev_src} and {src_path}")
+        else:
+            seen_names[key] = (name, src_path)
+        if out_path in seen_paths:
+            clashes.append(f"  output path {out_path}: {seen_paths[out_path]} and {src_path}")
+        else:
+            seen_paths[out_path] = src_path
+    if clashes:
+        sys.exit("ERROR: duplicate agent names or output paths in generated output:\n" + "\n".join(clashes))
+
+
 def build_agent_file(src_path: Path, target: str, is_workflow: bool = False) -> str:
     raw = src_path.read_text(encoding="utf-8")
     fm, body = parse_frontmatter(raw)
@@ -318,7 +364,7 @@ def build_agent_file(src_path: Path, target: str, is_workflow: bool = False) -> 
     # its lines into junk keys. Emitting it would need a real nested parse
     # (see _parse_frontmatter_yaml) and a reason for the target to see it.
     clean_fm: dict = {}
-    clean_fm["name"] = fm.get("name", agent_name)
+    clean_fm["name"] = resolve_agent_name(src_path, target, is_workflow)
     if fm.get("description"): clean_fm["description"] = fm["description"]
 
     # Target specific logic
@@ -935,6 +981,7 @@ def sync(target: str, dry_run: bool = False, check: bool = False, only_agent: st
         agent_files = [f for f in agent_files if f.stem == only_agent]
 
     included_agent_files = []
+    planned_agents = []  # (name, out_path, content, src) for specialists
     for src in agent_files:
         if not should_include_agent(src, profile, extra_agents):
             continue
@@ -942,7 +989,23 @@ def sync(target: str, dry_run: bool = False, check: bool = False, only_agent: st
         included_agent_files.append(src)
         out_path = config["agents_out"] / src.name
         expected_files.add(out_path)
-        content = build_agent_file(src, target, is_workflow=False)
+        planned_agents.append((resolve_agent_name(src, target), out_path, build_agent_file(src, target, is_workflow=False), src))
+
+    # Workflows as Agents (Claude only usually). Workflows are generally universal
+    # unless we add profile support for them too.
+    planned_workflow_agents = []
+    if target == "claude" and not no_workflows:
+        for src in sorted(WORKFLOWS_SRC.glob("*.md")):
+            out_path = config["agents_out"] / f"{config['workflow_prefix']}{src.name}"
+            expected_files.add(out_path)
+            planned_workflow_agents.append((resolve_agent_name(src, target, True), out_path, build_agent_file(src, target, is_workflow=True), src))
+
+    # Duplicate name / output-path guard: runs before any agent file is written, in every
+    # mode (including --check); compares only what this run generates.
+    assert_unique_agent_names([(n, p, src) for n, p, _, src in planned_agents + planned_workflow_agents])
+
+    # 1. Specialist Agents
+    for _name, out_path, content, _src in planned_agents:
         _write(out_path, content, dry_run, check)
 
     # 1.5 Agent frontmatter CI gate + ARCHITECTURE.md's Agents table — both
@@ -953,14 +1016,9 @@ def sync(target: str, dry_run: bool = False, check: bool = False, only_agent: st
         validated_agents = validate_agent_registry(included_agent_files)
         sync_architecture_md(validated_agents, dry_run, check)
 
-    # 2. Workflows as Agents (Claude only usually)
-    if target == "claude" and not no_workflows:
-        for src in sorted(WORKFLOWS_SRC.glob("*.md")):
-            # Workflows are generally universal unless we add profile support for them too
-            out_path = config["agents_out"] / f"wf-{src.name}"
-            expected_files.add(out_path)
-            content = build_agent_file(src, target, is_workflow=True)
-            _write(out_path, content, dry_run, check)
+    # 2. Workflows as Agents
+    for _name, out_path, content, _src in planned_workflow_agents:
+        _write(out_path, content, dry_run, check)
 
     # 3. Workflows as Commands
     if not no_commands:

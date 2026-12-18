@@ -88,7 +88,7 @@ func main() {
 	), h.listWorkflows)
 	s.AddTool(mcp.NewTool("workflows_run",
 		mcp.WithDescription("Run a workflow pattern safely."),
-		mcp.WithString("name", mcp.Required(), mcp.Description("Workflow name (e.g. full_cycle, reviewer)")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Workflow name (e.g. full_cycle, task-producer)")),
 		mcp.WithString("repo", mcp.Required(), mcp.Description("Target repository name")),
 	), h.runWorkflow)
 

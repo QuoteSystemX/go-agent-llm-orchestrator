@@ -3,7 +3,7 @@
 
 Usage:
     python3 ollama_agent.py "task description" --agent code-archaeologist
-    python3 ollama_agent.py "find technical debt" --agent reviewer
+    python3 ollama_agent.py "find technical debt" --agent task-producer
     python3 ollama_agent.py "analyze codebase"  # Auto-select best model
 """
 
@@ -160,7 +160,7 @@ Search for: dead code, duplicate logic, missing tests, TODO/FIXME markers.
 Use grep_files("TODO\\|FIXME") to find markers.
 Use list_dir(".agent/scripts") to map scripts.""",
         
-        "reviewer": """You are reviewer agent.
+        "task-producer": """You are task-producer agent.
 Scan for: pattern inconsistencies, import issues, config conflicts.
 Check .agent/config/ for config drift.""",
         
@@ -248,7 +248,7 @@ def main():
     import argparse
     parser = argparse.ArgumentParser(description="Execute task via Ollama agent")
     parser.add_argument("task", help="Task description")
-    parser.add_argument("--agent", default="general", help="Agent type (code-archaeologist, reviewer, etc)")
+    parser.add_argument("--agent", default="general", help="Agent type (code-archaeologist, task-producer, etc)")
     parser.add_argument("--model", help="Ollama model (auto-selected if not specified)")
     parser.add_argument("--auto", action="store_true", help="Auto-select best model")
     

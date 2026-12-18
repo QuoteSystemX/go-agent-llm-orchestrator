@@ -154,7 +154,7 @@ Before each sprint:
 | `frontend-specialist` | UX acceptance | Demo before story close |
 | `backend-specialist` | API contract alignment | Schema decisions |
 | `test-engineer` | QA sign-off | Test results before sprint close |
-| `reviewer` | Backlog health check | Task card list from code audit |
+| `task-producer` | Backlog health check | Task card list from code audit |
 | `security-auditor` | Security acceptance for auth/payment stories | Security sign-off |
 
 ---

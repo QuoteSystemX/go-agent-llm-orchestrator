@@ -53,7 +53,7 @@ Required sections: Sprint Goal, Selected Tasks (links to task card filenames), C
 
 ## Story Card Format (MANDATORY)
 
-All `[STORY]` task cards MUST use this exact format — identical to `[FEAT]` cards from `reviewer.md`:
+All `[STORY]` task cards MUST use this exact format — identical to `[FEAT]` cards from `task-producer.md`:
 
 ```markdown
 > [!IMPORTANT]

@@ -57,7 +57,8 @@ graph TD
 | **Performance**     | "slow", "optimize", "performance", "speed"               | `performance-optimizer`                   | ✅ YES       |
 | **Product Def**     | "requirements", "user story", "backlog", "MVP"           | `product-owner`                           | ✅ YES       |
 | **E2E / QA**        | "playwright", "cypress", "e2e", "pipeline", "regression" | `qa-automation-engineer`                  | ✅ YES       |
-| **Audit**           | "audit", "scan code", "tech debt", "generate tasks"      | `reviewer`                                | ✅ YES       |
+| **Code Review**     | "code review", "review PR", "pull request", "diff", "merge gate", "PR audit" | `reviewer`            | ✅ YES       |
+| **Codebase Audit**  | "scan the codebase", "codebase audit", "tech debt", "generate tasks" | `task-producer`           | ✅ YES       |
 | **CTO / Tech Lead** | "architecture", "technical roadmap", "roadmap", "technical feasibility", "complexity-to-value", "build vs buy", "cto" | `cto` | ✅ YES |
 | **Risk Manager / CRO** | "risk", "kelly criterion", "stop loss", "leverage", "exposure", "position sizing", "portfolio audit", "cro" | `risk-manager` | ✅ YES |
 | **Cloud Infra**     | "aws", "gcp", "azure", "iam", "vpc", "kms", "s3", "blob" | `cloud-engineer`                          | ✅ YES       |
@@ -119,7 +120,8 @@ graph TD
 | **SEO**         | seo, meta, analytics, sitemap, robots          | `seo-specialist`        |
 | **Game**        | unity, godot, phaser, game, multiplayer        | `game-developer`        |
 | **E2E / QA**    | playwright, cypress, e2e, regression, pipeline | `qa-automation-engineer` |
-| **Audit**       | audit, scan, tech debt, task queue             | `reviewer`              |
+| **Code Review** | code review, review PR, pull request, diff, merge gate, PR audit | `reviewer`  |
+| **Codebase Audit** | scan the codebase, codebase audit, tech debt, generate tasks, task queue | `task-producer` |
 | **Data**        | pipeline, etl, elt, dbt, airflow, kafka, spark, clickhouse, data lake | `data-engineer` |
 | **Git**         | git, conflict, merge, rebase, reflog, branch, bisect | `git-master`      |
 | **Go (pure)**   | golang, go, grpc, protobuf, gin, echo, fiber, xsync, pprof, goroutine | `go-specialist` |

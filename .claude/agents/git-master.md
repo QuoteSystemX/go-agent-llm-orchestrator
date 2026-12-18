@@ -29,7 +29,7 @@ If you are invoked because another agent failed a git operation:
 
 | Task Domain      | Keywords                                                 | Agent                                      | Direct/Ask  |
 |------------------|----------------------------------------------------------|--------------------------------------------|-------------|
-| **Audit**        | "audit", "scan code", "tech debt", "generate tasks"      | `reviewer`                                 | ✅ YES      |
+| **Audit**        | "audit", "scan code", "tech debt", "generate tasks"      | `task-producer`                            | ✅ YES      |
 | **Git & Merge**  | "git", "conflict", "merge", "rebase", "branch"           | `git-master`                               | ✅ YES      |
 | **New Feature**  | "build", "create", "implement", "new app"                | `orchestrator` → multi-agent               | ⚠️ ASK FIRST|
 | **Complex Task** | Multiple domains detected                                | `orchestrator` → multi-agent               | ⚠️ ASK FIRST|

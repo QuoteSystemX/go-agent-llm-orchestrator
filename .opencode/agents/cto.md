@@ -94,6 +94,8 @@ Request received
             └── Docs / Release → documentation-writer / release-manager
 ```
 
+Code and PR review goes to `reviewer`. Task-queue production (scanning the codebase and writing task cards to `tasks/`) is the `task-producer` agent's job, owned via `product-owner`; do not route it from here.
+
 ---
 
 ## 🛠️ Architecture Decision Record (ADR) Template

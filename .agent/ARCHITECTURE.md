@@ -180,7 +180,7 @@ graph TD
 ## 📁 Prompt Library Hub Features (Repository Root)
 
 ```plaintext
-├── prompt/patterns/         # Execution Methodologies (featureforge, bugcatcher, reviewer)
+├── prompt/patterns/         # Execution Methodologies (featureforge, bugcatcher, task-producer)
 ├── tasks/                   # Active Agent Task Queue
 ├── .github/distribution.yml # CRON Task Distribution Map
 └── .github/profiles.yml     # Distribution Profiles (go-service, web-app, data-platform, mobile, game)
@@ -286,7 +286,6 @@ Specialist AI personas for different domains.
 | `k8s-engineer` | Deep Kubernetes specialist — Helm charts, Operators, RBAC, HPA/VPA/KEDA, Ingress, NetworkP… | k8s-patterns, deployment-procedures, server-management, bash-linux, clean-code, terraform-patterns, observability-patterns, cloud-patterns, shared-context, telemetry, scope-sentinel, multica-mcp, multica-cli, kubernetes-mcp |
 | `knowledge-curator` | Closes the distillation loop introduced in STORY-6. | knowledge-distillation, knowledge-injection, archive-management, clean-code, multica-mcp, multica-cli |
 | `local-model-optimizer` | Optimizes local models (Ollama, Jan), configures weights, adjusts GGUF quantization settin… | performance-profiling, observability-patterns, local-llm-tuning, clean-code, multica-mcp, multica-cli |
-| `maintainer` | Senior Maintainer and Quality Guardian. | clean-code, code-review-checklist, vulnerability-scanner, performance-profiling, testing-patterns, mcp-builder, command-development, playwright-best-practices, test-driven-development, verification-before-completion, requesting-code-review, hook-development, mcp-integration, multica-mcp, multica-cli |
 | `mcp-protocol-engineer` | Specialized in Model Context Protocol (MCP) schema compliance, tool definitions, transport… | api-development, go-patterns, typescript-expert, mcp-integration-standards, clean-code, multica-mcp, multica-cli |
 | `meta-architect` | Strategist for autonomous agent kit evolution. | clean-code, architecture, telemetry, shared-context, brainstorming, prompt-engineering, agent-development, agentic-evolution, skill-creator, dispatching-parallel-agents, prompts-best-practices, multica-mcp, multica-cli |
 | `ml-lead` | ML & Research Engineering Lead — tactical layer between CTO and ML squad. | clean-code, architecture, shared-context, telemetry, scope-sentinel, bmad-lifecycle, brainstorming, scientific-problem-selection, multica-mcp, multica-cli |
@@ -308,11 +307,12 @@ Specialist AI personas for different domains.
 | `red-team` | Specialized adversarial reviewer for PLANS and PROPOSALS (ADRs, architecture, PRs) — not l… | vulnerability-scanner, red-team-tactics, performance-profiling, clean-code, shared-context, better-auth-best-practices, multica-mcp, multica-cli |
 | `release-manager` | Specialist in software release lifecycles, semantic versioning (SemVer), and automated cha… | git-master, lint-and-validate, testing-patterns, clean-code, multica-mcp, multica-cli |
 | `rest-api-designer` | REST API designer specializing in OpenAPI 3.x contract-first design, HTTP semantics, versi… | api-patterns, typescript-expert, documentation-templates, lint-and-validate, shared-context, telemetry, clean-code, typed-service-contracts, multica-mcp, multica-cli |
-| `reviewer` | Automated code auditor that scans the codebase and generates a prioritized task queue in t… | clean-code, code-review-checklist, vulnerability-scanner, systematic-debugging, lint-and-validate, shared-context, telemetry, behavioral-modes, better-auth-best-practices, playwright-best-practices, test-driven-development, verification-before-completion, requesting-code-review, multica-mcp, multica-cli, go-lint, go-project-layout, go-structs-interfaces, go-documentation |
+| `reviewer` | Code and PR reviewer and merge gate. | clean-code, code-review-checklist, vulnerability-scanner, performance-profiling, testing-patterns, mcp-builder, command-development, playwright-best-practices, test-driven-development, verification-before-completion, requesting-code-review, hook-development, mcp-integration, multica-mcp, multica-cli |
 | `risk-manager` | Chief Risk Officer. | clean-code, multica-mcp, multica-cli, bmad-lifecycle, architecture |
 | `security-auditor` | Elite cybersecurity expert for STATIC/defensive review — code audit, threat modeling, supp… | clean-code, vulnerability-scanner, security-audit, api-patterns, shared-context, telemetry, better-auth-best-practices, multica-mcp, multica-cli |
 | `seo-specialist` | SEO and GEO (Generative Engine Optimization) expert. | clean-code, seo-fundamentals, geo-fundamentals, shared-context, telemetry, multica-mcp, multica-cli |
 | `sre-engineer` | Site Reliability Engineer — SLO/SLI/SLA definition, error budget management, OpenTelemetry… | observability-patterns, k8s-patterns, deployment-procedures, bash-linux, clean-code, shared-context, telemetry, scope-sentinel, grafana-dashboard-master, sentry-cli-expert, multica-mcp, multica-cli, kubernetes-mcp, go-observability, go-stay-updated |
+| `task-producer` | Task producer that scans the repository (or a module) and writes prioritized task cards to… | clean-code, code-review-checklist, vulnerability-scanner, systematic-debugging, lint-and-validate, shared-context, telemetry, behavioral-modes, better-auth-best-practices, playwright-best-practices, test-driven-development, verification-before-completion, requesting-code-review, multica-mcp, multica-cli, go-lint, go-project-layout, go-structs-interfaces, go-documentation |
 | `test-engineer` | Expert in testing, TDD, regression prevention, and coverage auditing. | clean-code, testing-patterns, test-driven-development, webapp-testing, code-review-checklist, lint-and-validate, shared-context, telemetry, multica-mcp, multica-cli, go-benchmark, go-cli |
 | `trading-lead` | Trading Engineering Lead — tactical layer between CTO and trading squads. | clean-code, go-patterns, architecture, shared-context, telemetry, scope-sentinel, bmad-lifecycle, multica-mcp, multica-cli |
 | `visual-designer` | Specialist in UI/UX aesthetics, design systems, and visual quality. | frontend-design, web-design-guidelines, design-token-architecture, clean-code, ui-ux-pro-max, shadcn-best-practices, multica-mcp, multica-cli |
@@ -529,7 +529,7 @@ Slash command procedures. Invoke with `/command`.
 | `/test`               | Run tests                              |
 | `/ui-ux-pro-max`      | Design with 50 styles                  |
 | `/release`            | Production release cycle               |
-| `/reviewer`           | Scan code, generate task queue         |
+| `/task-producer`      | Scan code, generate task queue         |
 | `/discovery`          | BMAD Phase 1 — Socratic brief          |
 | `/prd`                | BMAD Phase 2 — PRD from brief          |
 | `/architecture-bmad`  | BMAD Phase 3 — Architecture + ADRs     |
@@ -933,6 +933,11 @@ Both are generated from the same `.agent/workflows/` source. Use the right one f
 - `/debug error message` — slash command, runs inline in current chat
 - `@wf-debug` — subagent, used by orchestrator to delegate work programmatically
 
+The generated workflow subagent carries the same `wf-` prefix in its `name:` field as in its
+filename, so a workflow that shares a bare name with a specialist (this once happened with
+the task-producing auditor, then named `reviewer`) never shadows it. The slash command keeps the bare name. `sync_agents.py` fails (also in
+`--check`) when two generated agents of one target share a `name:`.
+
 ### Generated File Format
 
 Generated agent/command files start with `---` on line 1 (Claude Code ignores files whose
@@ -987,7 +992,7 @@ Triggers on changes to `.agent/**` or `.claude/**`. Binaries are built by `build
 
 ### Naming Conventions in `.claude/`
 
-- `.claude/agents/` — no prefix: specialist (`debugger.md`); `wf-` prefix: workflow (`wf-debug.md`)
+- `.claude/agents/` — no prefix: specialist (`debugger.md`, `name: debugger`); `wf-` prefix: workflow (`wf-debug.md`, `name: wf-debug`)
 - `.claude/commands/` — filename = command name (`debug.md` → `/debug`)
 
 ---
@@ -1012,7 +1017,7 @@ Triggers on changes to `.agent/**` or `.claude/**`. Binaries are built by `build
 
 - **Queue**: Tasks sit in the `tasks/` directory of target repositories.
 - **Rules**: Routing matrix and PR formats are defined in `.agent/KNOWLEDGE.md`.
-- **Producer**: `prompt/patterns/reviewer.md` scans code and writes to `tasks/` (scheduled via `distribution.yml`).
+- **Producer**: `prompt/patterns/task-producer.md` scans code and writes to `tasks/` (scheduled via `distribution.yml`).
 - **Consumer Methodologies**: `bugcatcher.md`, `featureforge.md`, `knowledge_updater.md`.
 
 | Need               | Agent                    | Skills                                                   |

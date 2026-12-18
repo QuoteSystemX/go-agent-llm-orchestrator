@@ -138,19 +138,6 @@
       "model": "mcp-llm-broker/L2",
       "hidden": true
     },
-    "maintainer": {
-      "mode": "subagent",
-      "permission": {
-        "read": "allow",
-        "edit": "allow",
-        "bash": "allow",
-        "glob": "allow",
-        "grep": "allow"
-      },
-      "description": "Senior Maintainer and Quality Guardian. Responsible for code review, PR audits, and ensuring adherence to ARCHITECTURE.md and KNOWLEDGE.md. Use for blocking poor-quality PRs, security audits, and performance verification.",
-      "model": "mcp-llm-broker/L3",
-      "hidden": true
-    },
     "meta-architect": {
       "mode": "subagent",
       "permission": {
@@ -185,7 +172,20 @@
         "glob": "allow",
         "grep": "allow"
       },
-      "description": "Automated code auditor that scans the codebase and generates a prioritized task queue in tasks/. Triggers on keywords like review, audit, scan code, generate tasks, code quality, technical debt. Invoke when you want a comprehensive codebase health report or need tasks/ populated with actionable improvement cards.",
+      "description": "Code and PR reviewer and merge gate. Responsible for code review, PR audits, and ensuring adherence to ARCHITECTURE.md and KNOWLEDGE.md. Triggers on code review, review PR, pull request, diff, merge gate. Use to review a diff or pull request, block poor-quality PRs, and verify security and performance before merge. Does NOT scan a whole repository to write task cards - that is the task-producer agent.",
+      "model": "mcp-llm-broker/L3",
+      "hidden": true
+    },
+    "task-producer": {
+      "mode": "subagent",
+      "permission": {
+        "read": "allow",
+        "edit": "allow",
+        "bash": "allow",
+        "glob": "allow",
+        "grep": "allow"
+      },
+      "description": "Task producer that scans the repository (or a module) and writes prioritized task cards to tasks/; it produces cards and an audit report, never fixes. Triggers on scan the codebase, codebase audit, generate tasks, task queue, technical debt. Invoke for a codebase health report or to populate tasks/ with actionable cards. Does NOT review a specific diff or PR - that is the reviewer agent.",
       "model": "mcp-llm-broker/L2",
       "hidden": true
     },

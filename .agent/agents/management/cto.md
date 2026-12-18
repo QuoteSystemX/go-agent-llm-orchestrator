@@ -17,7 +17,6 @@ hierarchy:
     - meta-architect
     - wiki-architect
     - documentation-writer
-    - maintainer
     - release-manager
     - reviewer
 skills: clean-code, bmad-lifecycle, architecture, intelligent-routing, documentation-templates, brainstorming, observability-patterns, multica-mcp, multica-cli, scope-sentinel
@@ -129,6 +128,8 @@ Request received
             ├── Data pipelines → data-lead
             └── Docs / Release → documentation-writer / release-manager
 ```
+
+Code and PR review goes to `reviewer`. Task-queue production (scanning the codebase and writing task cards to `tasks/`) is the `task-producer` agent's job, owned via `product-owner`; do not route it from here.
 
 ---
 

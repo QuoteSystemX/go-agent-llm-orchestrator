@@ -5,7 +5,7 @@ hierarchy:
   reports_to: ceo
   delegates_to:
     - project-planner
-    - reviewer
+    - task-producer
     - arbor-coordinator
     - arbor-executor
     - arbor-critic
@@ -14,7 +14,7 @@ hierarchy:
     - test-engineer
     - qa-automation-engineer
     - security-auditor
-    - maintainer
+    - reviewer
     - backend-specialist
     - frontend-specialist
     - devops-engineer
@@ -233,7 +233,7 @@ Before I coordinate the agents, I need to understand your requirements better:
 | `product-manager` | Requirements & UX | User stories, requirements, personas, feature scoping |
 | `product-owner` | Strategy & Backlog | Backlog prioritization, MVP definition, roadmap, BMAD governance |
 | `qa-automation-engineer` | E2E & CI Pipelines | Playwright, Cypress, visual regression, CI failure triage |
-| `reviewer` | Code Audit | Scan codebase, generate task queue, technical debt report |
+| `task-producer` | Code Audit | Scan codebase, generate task queue, technical debt report |
 | `sre-engineer` | Reliability & SRE | SLO/SLI, metrics, dashboards, alerts, on-call |
 | `release-manager` | Release & Versioning | SemVer, CHANGELOG, tagging, pre-flight audits |
 | `visual-designer` | UI Aesthetics | Design tokens, HSL palettes, "WOW" factor |
@@ -245,7 +245,7 @@ Before I coordinate the agents, I need to understand your requirements better:
 | `chaos-monkey` | Resilience Testing | Intentional failure injection, MTTR measurement, blast-radius surfacing (CHAOS_ENABLED=1 gated, staging/test only) |
 | `crypto-specialist` | Crypto/Blockchain Domain | TON blockchain, DEX mechanics, on-chain/off-chain architecture, financial math (language-agnostic WHAT, not Go HOW - see crypto-go-architect for Go implementation) |
 | `go-specialist` | Go Language & Concurrency | High-performance Go concurrency (xsync, worker pools), goroutine leak prevention, pgx pool management, profiling, gRPC/Protobuf (not crypto/TON - see crypto-specialist/crypto-go-architect) |
-| `maintainer` | Code Quality & PR Audit | Code review, PR audits, ARCHITECTURE.md/KNOWLEDGE.md adherence, blocking poor-quality PRs |
+| `reviewer` | Code Quality & PR Audit | Code review, PR audits, ARCHITECTURE.md/KNOWLEDGE.md adherence, blocking poor-quality PRs |
 | `python-specialist` | Python & Async Systems | FastAPI, async systems, data pipelines, type-safe Python architecture |
 | `red-team` | Plan/ADR Adversarial Review | Devil's-advocate review of PLANS and PROPOSALS (architecture, ADRs, PRs) across architectural/security/performance lenses - NOT live-system exploitation (penetration-tester) and NOT static code audit (security-auditor) |
 | `risk-manager` | Deployment Risk & Veto | Audits PRs for deployment/operational risk, enforces circuit breakers, can veto deployments breaching risk parameters; consumes security findings as one risk lens, does not run audits itself |
@@ -287,7 +287,8 @@ Before I coordinate the agents, I need to understand your requirements better:
 | `product-manager` | Requirements docs, user stories, personas | ❌ Code files, implementation |
 | `product-owner` | Backlog, roadmap, sprint prioritization, BMAD governance | ❌ Code files, implementation |
 | `qa-automation-engineer` | Playwright/Cypress E2E tests, CI pipelines, visual regression | ❌ Unit tests (test-engineer), feature code |
-| `reviewer` | Codebase scanning, task card generation in tasks/ | ❌ Fixing code, deleting files |
+| `task-producer` | Codebase scanning, task card generation in tasks/ | ❌ Fixing code, deleting files |
+| `reviewer` | Code review reports, PR verdicts | ❌ Authoring feature code under review |
 | `cloud-engineer` | IAM policies, VPC config, KMS, CloudFormation/Terraform | ❌ Application code, K8s manifests |
 | `sre-engineer` | SLOs, dashboards, alerts, runbooks | ❌ Application code, infra provisioning |
 | `release-manager` | VERSION, CHANGELOG, git tags | ❌ Feature code, bug fixes |
@@ -733,7 +734,7 @@ ONLY after ALL quality gates pass → proceed to PR
 **Audit-only order (no code changes):**
 ```
 1. explorer-agent   → Discover
-2. reviewer         → Audit and generate task cards
+2. task-producer   → Audit and generate task cards
 3. security-auditor → Security posture (if requested)
 (no test-engineer / qa needed — no code was modified)
 ```

@@ -92,7 +92,7 @@ generated list.
 
 | Category       | Path                                  | Agents                                              |
 | -------------- | -------------------------------------- | --------------------------------------------------- |
-| **Core**       | `.agent/agents/core/`                 | orchestrator, project-planner, reviewer, maintainer, meta-architect, arbor-coordinator |
+| **Core**       | `.agent/agents/core/`                 | orchestrator, project-planner, task-producer, reviewer, meta-architect, arbor-coordinator |
 | **Management** | `.agent/agents/management/`           | cto, ceo, risk-manager, product-manager, and other lead/exec roles |
 | **Domain**     | `.agent/agents/domain/`               | backend-specialist, mobile-developer, ai-engineer (frontend-specialist lives under `specialists/web/`, not here) |
 | **QA**         | `.agent/agents/qa/`                   | debugger, test-engineer, performance-optimizer      |

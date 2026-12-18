@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Security Scanner — Static analysis for secrets, OWASP issues, and dangerous patterns.
 
-Called by: maintainer, security-auditor, red-team, orchestrator, project-planner agents.
+Called by: reviewer, security-auditor, red-team, orchestrator, project-planner agents.
 Also invoked by checklist.py and verify_all.py as part of the validation pipeline.
 
 Exit codes:

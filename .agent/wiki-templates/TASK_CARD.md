@@ -1,6 +1,6 @@
 <!--
 Canonical ad-hoc task-queue card template. Covers [BUG] [SECURITY] [PERF] [TEST] [REFACTOR]
-[DOCS] [CHORE] [INFRA] — the tags reviewer.md's audit and autonomous_reviewer_cron.py actually
+[DOCS] [CHORE] [INFRA] — the tags task-producer.md's audit and autonomous_reviewer_cron.py actually
 produce. NOT for [STORY] [EPIC] [PRD] [ARCHITECTURE] [DECISIONS] — those are BMAD-lifecycle
 artifacts (see .agent/workflows/stories.md) with their own templates in this same directory
 (STORY.md, EPIC.md, ...). Rendered by render_task_card() in .agent/scripts/lib/common.py, which

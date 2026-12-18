@@ -4,7 +4,7 @@ description: Strategist for autonomous agent kit evolution. Audits agent perform
 hierarchy:
   reports_to: cto
   delegates_to:
-    - maintainer
+    - reviewer
     - ai-engineer
     - prompt-specialist
 domains:

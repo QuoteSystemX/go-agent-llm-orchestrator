@@ -21,7 +21,7 @@ All modules and agent structures must strictly follow these rules:
 
 | Entity | Pattern | Location | Examples |
 | :--- | :--- | :--- | :--- |
-| **Core Agents** | `core/*.md` | `.agent/agents/core/` | `orchestrator.md`, `maintainer.md` |
+| **Core Agents** | `core/*.md` | `.agent/agents/core/` | `orchestrator.md`, `reviewer.md` |
 | **Specialist Agents**| `[domain]/[name].md` | `.agent/agents/specialists/` | `go/crypto-go-architect.md` |
 | **Domain Agents** | `domain/*.md` | `.agent/agents/domain/` | `mobile-developer.md` |
 | **Skill Modules** | Directory containing `SKILL.md` | `.agent/skills/` | `clean-code/`, `go-patterns/` |

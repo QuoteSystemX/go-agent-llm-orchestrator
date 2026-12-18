@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Autonomous Reviewer Cron — Daily codebase audit that generates task cards.
+"""Autonomous Task Producer Cron — Daily codebase audit that generates task cards.
 
 Called by self-driving-ops.yml on a daily schedule. Scans the repository for:
   - Documentation drift (code vs wiki)
@@ -66,7 +66,7 @@ def task_exists(slug: str) -> bool:
     return any(f.name.endswith(f"-{slug}.md") for f in TASKS_DIR.glob("*.md"))
 
 
-def create_task(tag: str, title: str, body: str, slug: str, agent: str = "reviewer", priority: str = "Medium") -> str:
+def create_task(tag: str, title: str, body: str, slug: str, agent: str = "task-producer", priority: str = "Medium") -> str:
     TASKS_DIR.mkdir(parents=True, exist_ok=True)
     date_str = datetime.now().strftime("%Y-%m-%d")
     filename = f"{date_str}-{slug}.md"
@@ -206,7 +206,7 @@ def write_audit_log(results: dict) -> None:
 
 
 def main() -> None:
-    print(f"🤖 Autonomous Reviewer Cron — {datetime.now().strftime('%Y-%m-%d %H:%M UTC')}")
+    print(f"🤖 Autonomous Task Producer Cron — {datetime.now().strftime('%Y-%m-%d %H:%M UTC')}")
     print("=" * 60)
 
     results = {
