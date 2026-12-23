@@ -207,8 +207,9 @@ graph TD
 **`tasks/done/` MUST be kept partitioned and indexed — never left as a flat, growing pile.**
 
 1. **Month partitioning**: closed task cards live in `tasks/done/YYYY-MM/`, one subfolder per
-   calendar month, keyed off the card's own `YYYY-MM-DD-slug.md` filename prefix. Never move or
-   rename a card manually — always through the script below (`git mv`, so history is preserved).
+   calendar month, keyed off the card's own `YYYY-MM-DD-slug.md` filename prefix. When a card may
+   be closed is defined in the repository's `CLAUDE.md` → "Task Queue"; after its `git mv` into
+   `tasks/done/`, sorting by month goes only through the script below, never by hand.
 2. **`tasks/done/INDEX.md`**: one row per card — `Date | Card | Topic tags | Distilled? | Wiki
    link`. Regenerated automatically; `Distilled?` and `Wiki link` are the two columns an agent
    fills in by hand (deliberately not auto-detected — see the `archive-management` skill for why).

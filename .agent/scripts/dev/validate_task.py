@@ -36,29 +36,37 @@ from typing import NamedTuple, Optional
 
 # Keep in step with the list in TASK_CARD.md (test_validate_task.py compares the two).
 STATUSES = ("Queued", "In Progress", "In Review", "Needs Decision", "Blocked", "Deferred", "Done")
-PRIORITIES = ("Critical", "High", "Medium", "Low")
+# Each repository keeps the scale it already uses: words, P0-P4 or MoSCoW.
+PRIORITIES = ("Critical", "High", "Medium", "Low", "P0", "P1", "P2", "P3", "P4", "MUST", "SHOULD", "COULD")
 
 # Header fields of the template. A tuple lists the accepted names of one field.
-HEADER_FIELDS = (("Date",), ("Agent",), ("Priority",), ("Source", "Origin"))
+HEADER_FIELDS = (("Date",), ("Agent",), ("Priority",), ("Source", "Origin", "Found by"))
 
-# Sections of the template. Card text may be Russian, so the usual Russian headings count too.
+# Sections of the template and the usual other names for them, Russian ones included.
 # A heading matches when it starts with one of these ("Problem (verified on main)" is fine).
 SECTIONS = {
     "Problem": ("problem", "goal", "проблема", "цель"),
-    "Acceptance Criteria": ("acceptance", "критерии приёмки", "критерии приемки", "приёмка", "приемка"),
+    "Acceptance Criteria": ("acceptance", "ac", "dod", "definition of done", "done when",
+                            "критерии приёмки", "критерии приемки", "приёмка", "приемка"),
 }
+
+# Stand in for a missing Problem section, never for one that is there but empty.
+PROBLEM_INSTEAD = ("context", "facts", "контекст", "факты", "зачем", "что сейчас")
 
 # BMAD cards have their own templates (STORY.md, EPIC.md): only title, status and closing apply.
 BMAD_TAGS = ("STORY", "EPIC")
 
-NOT_CARDS = ("README.md", "INDEX.md", "INBOX.md")
+NOT_CARDS = ("README.md", "INDEX.md", "INBOX.md", "TEMPLATE.md")
 
 # Where cards live. Markdown elsewhere below tasks/ is an attachment, not a card.
 CARD_PATH_RE = re.compile(r"^tasks/(?:deferred/|done/(?:\d{4}-\d{2}/)?)?[^/]+\.md$")
 
 NAME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}-.+\.md$")
 TITLE_RE = re.compile(r"^#\s+\[([A-Z0-9/-]+)\](?:\s*\[[^\]]+\])*\s+\S")
-FIELD_RE = re.compile(r"^\*\*([^*:]+)(?::\*\*|\*\*:)[ \t]*(.*)$")
+# One header line may hold several fields: `**Date**: ... | **Priority**: ...`. A field may start with
+# an emoji and may be bold as a whole: `📈 **Priority: P2**`.
+FIELD_SPLIT_RE = re.compile(r"\s+\|\s+(?=(?:[^\w\s*|]+\s+)?\*\*[^*]+)")
+FIELD_RE = re.compile(r"^(?:[^\w\s*>#`\-]+\s+)?\*\*([^*:]+)(?:(?::\*\*|\*\*:)[ \t]*(.*)|:[ \t]+([^*]+)\*\*.*)$")
 # In a Resolution the line may be a bullet and may name a round: `- **Review** (round 2): ...`
 REVIEW_RE = re.compile(r"^\s*(?:[-*]\s+)?\*\*Review(?:\s*\([^)]*\))?(?::\*\*|\*\*(?:\s*\([^)]*\))?:)[ \t]*(.*)$")
 COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
@@ -122,9 +130,10 @@ def parse_card(text: str) -> Card:
                 title = TITLE_RE.match(line)
                 if title and tag is None:
                     tag = title.group(1)
-                field = FIELD_RE.match(line)
-                if field:
-                    header.setdefault(field.group(1).strip(), field.group(2).strip())
+                for part in FIELD_SPLIT_RE.split(line):
+                    field = FIELD_RE.match(part)
+                    if field:
+                        header.setdefault(field.group(1).strip(), (field.group(2) or field.group(3) or "").strip())
             if sections:
                 sections[-1][1].append(line)
     return Card(tag, header, [(name, "\n".join(body)) for name, body in sections])
@@ -132,7 +141,7 @@ def parse_card(text: str) -> Card:
 
 def leading_value(value: str, allowed: tuple) -> Optional[str]:
     """The allowed value that `value` starts with; a note may follow ("Blocked: waits for #12")."""
-    plain = value.replace("*", "").replace("`", "").strip().lower()
+    plain = re.sub(r"^\W+", "", value.replace("*", "").replace("`", "")).lower()  # an emoji may lead
     for candidate in allowed:
         rest = re.match(re.escape(candidate.lower()) + r"(?!\w)(.*)", plain, re.DOTALL)
         if rest:
@@ -221,6 +230,8 @@ def check_card(path: str, text: str) -> list:
             problems.append(Problem("header-Priority", f"priority must start with one of: {', '.join(PRIORITIES)}"))
         for section, headings in SECTIONS.items():
             bodies = [body for name, body in card.sections if is_heading(name, headings)]
+            if not bodies and section == "Problem":
+                bodies = [body for name, body in card.sections if is_heading(name, PROBLEM_INSTEAD)]
             if not any(body.strip() for body in bodies):
                 problems.append(Problem(f"section-{section}", f"no filled `## {section}` section"))
             elif section == "Acceptance Criteria" and not any(map(CHECKBOX_RE.search, bodies)):
@@ -256,15 +267,17 @@ def changed_cards(base: str, root: Path) -> tuple:
     A move is recognised by the file name, which a card keeps for life. Git's rename detection is
     not used: it compares content, so a long Resolution makes a closed card look brand new."""
     fields = git("diff", "--name-status", "-z", "--no-renames", base, "HEAD", "--", "tasks", cwd=root).split("\0")
-    changes = [(kind, path) for kind, path in zip(fields[::2], fields[1::2]) if is_card(path)]
-    deleted = {PurePosixPath(path).name: path for kind, path in changes if kind == "D"}
+    pairs = list(zip(fields[::2], fields[1::2]))
+    changes = [(kind, path) for kind, path in pairs if is_card(path)]
+    # A card can also come from a folder of tasks/ that is not one of ours, such as an old tasks/icebox/.
+    deleted = {PurePosixPath(path).name: path for kind, path in pairs if kind == "D" and path.endswith(".md")}
     cards = []
     for kind, path in changes:
         if kind == "A":
             cards.append((path, deleted.pop(PurePosixPath(path).name, None)))
         elif kind != "D":
             cards.append((path, path))
-    return cards, sorted(deleted.values())
+    return cards, sorted(filter(is_card, deleted.values()))
 
 
 def check_changed(base: str, root: Path) -> tuple:

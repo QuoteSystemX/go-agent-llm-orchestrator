@@ -168,9 +168,7 @@ Before writing new cards, check existing ones in `tasks/`. If a card's work is a
 the codebase, it still closes only by the rule in the repository's `CLAUDE.md` → "Task Queue" (where
 there is one), including the independent review. If that review has not happened, set
 `**Status**: In Review` and leave the card open; never write a `**Review**` line for a review nobody
-did. Otherwise archive it per the Task Archive Policy in `.agent/ARCHITECTURE.md`: set `**Status**: Done`, append a `## Resolution [YYYY-MM-DD]` section with a `**Review**` line (see `.agent/wiki-templates/TASK_CARD.md`), `git mv`
-it into `tasks/done/`, then run `python3 .agent/scripts/delivery/task_archive.py` to partition it
-into `tasks/done/YYYY-MM/` and refresh `INDEX.md`. If you are unsure, leave the card and flag it
+did. Otherwise close it exactly as that rule says. If you are unsure, leave the card and flag it
 in the audit report.
 
 ---

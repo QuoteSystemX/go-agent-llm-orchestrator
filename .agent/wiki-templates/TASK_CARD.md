@@ -10,7 +10,8 @@ Field guidance:
   tag                  One of the ad-hoc tags above, no brackets — the template adds them.
   title                Short and specific — describes the actual problem, not the category.
   agent                Primary agent expected to pick this up (see KNOWLEDGE.md Pickup Matrix).
-  priority             Critical / High / Medium / Low.
+  priority             Critical / High / Medium / Low, or the scale the repository already uses
+                        (P0-P4, MUST / SHOULD / COULD).
   status               Exactly one of the values below; a short note may follow it
                         ("Blocked: waits for #123"). New cards start as Queued.
                           Queued          ready to be picked up

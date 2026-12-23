@@ -40,7 +40,7 @@ When `/task-producer` is triggered:
 
 4. **♻️ Stale Task Cleanup**
    - Review all existing files in the `tasks/` directory.
-   - If a task has already been addressed (code exists, tests pass), do NOT delete the card. If the independent review required by the repository's `CLAUDE.md` has not happened, set `**Status**: In Review` and leave it open. Otherwise archive it per the Task Archive Policy in `.agent/ARCHITECTURE.md`: set `**Status**: Done`, append a `## Resolution [YYYY-MM-DD]` section with a `**Review**` line (see `.agent/wiki-templates/TASK_CARD.md`), `git mv` it into `tasks/done/`, then run `python3 .agent/scripts/delivery/task_archive.py` to partition it into `tasks/done/YYYY-MM/` and refresh `INDEX.md`.
+   - If a task has already been addressed (code exists, tests pass), do NOT delete the card. If the independent review required by the repository's `CLAUDE.md` has not happened, set `**Status**: In Review` and leave it open. Otherwise close it exactly as that rule says.
    - If unsure whether a card is addressed, leave it and flag it in the audit report.
 
 ---

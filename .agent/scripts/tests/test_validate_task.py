@@ -64,6 +64,38 @@ class TestCheckCard(unittest.TestCase):
         for status in ("Blocked: waits for #12", "in progress", "**Needs Decision** (option B?)"):
             self.assertEqual(messages(OPEN, card(status)), [], status)
 
+    def test_several_fields_on_one_line(self):
+        text = ("# [FEAT][DB] Foo\n\n**Date**: 2026-12-23 | **Priority**: P2 (a | b) | **Status**: Blocked: waits for #1 "
+                "| **Agent**: x | **Found by**: review\n\n## \u041a\u043e\u043d\u0442\u0435\u043a\u0441\u0442\nx\n\n## AC\n- [ ] y\n")
+        self.assertEqual(messages(OPEN, text), [])
+        self.assertEqual(vt.parse_card(text).header["Priority"], "P2 (a | b)")
+        self.assertProblem("unknown status", OPEN, text.replace("Blocked:", "TODO"))
+
+    def test_setting_the_status_replaces_every_style_and_keeps_the_neighbours(self):
+        for before, after in (
+            ("**Status**: TODO | \U0001f4c8 **Priority**: P2 | **Date**: d", "**Status**: Done | \U0001f4c8 **Priority**: P2 | **Date**: d"),
+            ("\U0001f535 **Status**: Queued", "\U0001f535 **Status**: Done"),
+            ("| **Status**: Queued", "| **Status**: Done"),
+            ("**Status: Queued** | **Date**: d", "**Status**: Done | **Date**: d"),
+        ):
+            self.assertEqual(set_card_status(before + "\n\n", "Done"), after + "\n\n")
+
+    def test_emoji_before_the_priority_value(self):
+        def bad(value):
+            return any(p.key == "header-Priority" for p in vt.check_card(OPEN, card(priority=value)))
+        self.assertFalse(bad("\U0001f7e1 Medium (a note)"))
+        self.assertTrue(bad("\U0001f7e1 Someday"))
+
+    def test_emoji_header_line(self):
+        text = "# [PERF] Foo\n\n🤖 **Flow: [L2]** | 📈 **Priority: P3** | 🧠 **Domain: a, b**\n**Status**: Queued\n"
+        header = vt.parse_card(text).header
+        self.assertEqual((header["Flow"], header["Priority"], header["Domain"]), ("[L2]", "P3", "a, b"))
+        self.assertProblem("priority must start", OPEN, text.replace("P3", "P9"))
+
+    def test_bold_prose_and_lists_are_not_fields(self):
+        header = vt.parse_card("# [BUG] Foo\n\n- **Status**: Queued\n> **Status**: Queued\n**Note** text: x\n").header
+        self.assertEqual(header, {})
+
     def test_status_below_the_header_does_not_count(self):
         text = card().replace("**Status**: Queued\n", "") + "\n## Log\n**Status**: Queued\n"
         self.assertProblem("no `**Status**:`", OPEN, text)
@@ -141,6 +173,12 @@ class TestSetCardStatus(unittest.TestCase):
         result = set_card_status(text, "Done")
         self.assertIn("**Status**: Done", result.split("## ")[0])
         self.assertTrue(result.endswith("## Log\n**Status**: Queued\n"))
+
+    def test_replaces_a_value_that_shares_its_line(self):
+        text = "# [BUG] Foo\n\n**Date**: 2026-12-23 | **Status**: TODO, later | **Epic**: x\n\n## Problem\n"
+        self.assertEqual(set_card_status(text, "Done"), text.replace("TODO, later", "Done"))
+        text = text.replace(" | **Epic**: x", "")
+        self.assertEqual(set_card_status(text, "Done"), text.replace("TODO, later", "Done"))
 
     def test_inserts_when_missing(self):
         self.assertEqual(set_card_status("# [BUG] A\n\n**Date**: d\nmore\n\n## P\nx\n", "Done"),
@@ -231,6 +269,18 @@ class TestChanged(unittest.TestCase):
         (self.root / "tasks/2026-08-01-old.md").unlink()
         self.write("tasks/2026-12-23-new.md", self.LEGACY)
         self.assertTrue(self.check()[1])
+
+    def test_a_card_from_another_folder_keeps_its_old_excuses(self):
+        self.git("checkout", "-q", "main")
+        self.write("tasks/icebox/2026-08-03-cold.md", self.LEGACY)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "x")
+        self.git("checkout", "-q", "-B", "work")
+        (self.root / "tasks/icebox/2026-08-03-cold.md").unlink()
+        self.write("tasks/deferred/2026-08-03-cold.md", set_card_status(self.LEGACY, "Deferred"))
+        count, errors, warnings = self.check()
+        self.assertEqual((count, errors), (1, []))
+        self.assertTrue(warnings)
 
     def test_changing_folder_requires_a_status(self):
         (self.root / "tasks/2026-08-01-old.md").unlink()

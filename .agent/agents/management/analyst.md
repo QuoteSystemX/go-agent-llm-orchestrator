@@ -161,13 +161,13 @@ ELSE                             → Report status of current phase
 
 **Goal:** Produce `wiki/sprints/sprint-NN.md`
 
-1. Read all `[STORY]` and `[FEAT]` cards in `tasks/`.
+1. Read all `[STORY]` and `[FEAT]` cards in `tasks/` with `**Status**: Queued`.
 2. Read `wiki/PRD.md` to extract MoSCoW priority order.
 3. Ask user: "How many story points / how many stories fit this sprint?"
 4. Propose sprint selection: MUST-priority stories first, then SHOULD.
 5. Write sprint board to `wiki/sprints/sprint-NN.md` (increment NN from last existing sprint file).
    - Sections: Sprint Goal, Selected Tasks (table with task filenames), Capacity, Definition of Done.
-6. Set `**Status**: In Progress` in the header of each selected task card.
+6. Leave the selected cards `Queued`: the agent that starts a card sets `In Progress`.
 7. Report: `[Sprint NN planned — N stories selected. Jules will pick up tasks automatically.]`
 
 ---

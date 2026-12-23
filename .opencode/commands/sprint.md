@@ -38,7 +38,7 @@ OUTPUT: wiki/sprints/sprint-NN.md
 CAPACITY HINT: $ARGUMENTS (e.g. "2 weeks, 40 points", "10 stories max")
 
 PROCESS:
-1. Read all tasks/ cards. List [STORY] and [FEAT] cards with their priority.
+1. Read all tasks/ cards. List [STORY] and [FEAT] cards with `**Status**: Queued` and their priority.
 2. Read wiki/PRD.md to extract MoSCoW priority for ordering.
 3. Determine next sprint number: read wiki/sprints/ and increment NN.
 4. Ask user: "What is the sprint capacity? (number of stories, points, or time)"
@@ -50,7 +50,7 @@ PROCESS:
    - Selected Tasks table (task filename | title | tag | priority)
    - Capacity
    - Definition of Done checklist
-8. Set `**Status**: In Progress` in each selected task card's header.
+8. Leave the selected cards `Queued`: the agent that starts a card sets `In Progress`.
 9. Report: "[Sprint NN planned — N stories selected. Jules picks up [STORY] cards automatically.]"
 ```
 

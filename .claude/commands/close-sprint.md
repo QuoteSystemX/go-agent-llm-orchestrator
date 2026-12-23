@@ -77,10 +77,10 @@ Before closing, ensure the distill + INBOX loop has run cleanly.
 
 1. Read the active sprint file from `wiki/sprints/sprint-NN.md`.
 2. List all tasks from **Selected Tasks** table.
-3. For each task, check if it still exists in `tasks/` and report:
+3. For each task, look for its file name in `tasks/done/` (any month folder) and report:
    ```
-   ✅ tasks/2024-01-15-story-foo.md — DONE (file deleted)
-   ⏳ tasks/2024-01-15-story-bar.md — PENDING (file still exists)
+   ✅ tasks/2024-01-15-story-foo.md — DONE (in tasks/done/)
+   ⏳ tasks/2024-01-15-story-bar.md — PENDING (still open)
    ```
 
 ### Step 1.5: Stop any running daemon (STORY-3.3)

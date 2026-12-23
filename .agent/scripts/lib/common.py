@@ -177,7 +177,11 @@ def set_card_status(text: str, status: str) -> str:
     the next lines, so "after the last one" could split it), or after the title."""
     head, separator, rest = re.match(r"(.*?)(^## |\Z)(.*)", text, flags=re.DOTALL | re.MULTILINE).groups()
     line = f"**Status**: {status}"
-    updated, count = re.subn(r"^\*\*Status(?::\*\*|\*\*:).*$", lambda _: line, head, count=1, flags=re.MULTILINE)
+    emoji = r"(?:[^\w\s*>#`|\-]+[ \t]+)?"  # a field may start with one
+    # The field may share its line with others: `**Date**: ... | **Status**: ... | **Epic**: ...`.
+    updated, count = re.subn(rf"(^(?:\|[ \t]+)?{emoji}|[ \t]\|[ \t]+{emoji})"
+                             rf"\*\*Status(?:(?::\*\*|\*\*:)|:[ \t][^*\n]*\*\*).*?(?=[ \t]+\|[ \t]+{emoji}\*\*|$)",
+                             lambda m: m.group(1) + line, head, count=1, flags=re.MULTILINE)
     if not count:
         lines = head.split("\n")
         fields = [i for i, item in enumerate(lines) if re.match(r"\*\*[^*:]+(?::\*\*|\*\*:)", item)]
