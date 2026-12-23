@@ -4,6 +4,30 @@
 > are maintained here and distributed to target repositories via GitHub Actions.
 > It does NOT contain application code.
 
+## 📥 Task Queue
+
+Active tasks are in `tasks/`. Routing matrix: `.agent/KNOWLEDGE.md` → "Task Management".
+
+New cards follow `.agent/wiki-templates/TASK_CARD.md`. **Keep the header's `**Status**` true**: set it in the same
+commit as the change it describes: `Queued`, `In Progress`, `In Review`, `Needs Decision`, `Blocked`, `Deferred` (card
+in `tasks/deferred/`), `Done` (card in `tasks/done/`); a note may follow the value. Only pick up cards that are `Queued`.
+
+**When a card may be closed** (this list is the only closing rule; other files link here instead of repeating it):
+
+1. **Checks.** While working, run the checks for the part you changed without being asked. Before closing, run every
+   check this repository requires for the change on the final version of the code. If one fails or cannot be run, the
+   card does not get `Done`.
+2. **Independent review.** A fresh pass, not the context that wrote the code, re-checks the work. Fix clear findings at
+   once. A real choice goes to the owner: ask, or in an unattended run take the narrowest fix and write the question
+   into the card.
+3. **Wiki.** The page for the area describes what the card shipped, in the same PR.
+4. **Close.** Set `**Status**: Done`, append `## Resolution [YYYY-MM-DD]` with `**Closed by**` and `**Review**` (who
+   reviewed, what was found, how it was settled), `git mv` the card to `tasks/done/` and run
+   `python3 .agent/scripts/delivery/task_archive.py`. Never delete a card. Opening a PR alone does not close it.
+
+The "Task cards" workflow checks the cards of every PR (`.agent/scripts/dev/validate_task.py --changed`). It cannot tell
+whether a review really happened, so never write a `**Review**` line for a review nobody did.
+
 ## 📥 REQUEST CLASSIFIER
 
 **Before ANY action, classify the request:**
@@ -150,32 +174,6 @@ hardcoded list here to stay current.
 | Add new skill to agent frontmatter                    | `python3 .agent/scripts/delivery/sync_agents.py --target claude`    |
 
 **Never leave `.agent/` and `.claude/agents/` out of sync.** `.claude/agents/` is auto-generated — the source of truth is always `.agent/`. Forgetting the sync means Claude Code runs stale agent definitions silently.
-
----
-
-## 📥 Task Queue
-
-Active tasks are in `tasks/`. Routing matrix: `.agent/KNOWLEDGE.md` → "Task Management".
-
-New cards follow `.agent/wiki-templates/TASK_CARD.md`. **Keep the header's `**Status**` true**: set it in the same
-commit as the change it describes: `Queued`, `In Progress`, `In Review`, `Needs Decision`, `Blocked`, `Deferred` (card
-in `tasks/deferred/`), `Done` (card in `tasks/done/`); a note may follow the value. Only pick up cards that are `Queued`.
-
-**When a card may be closed** (this list is the only closing rule; other files link here instead of repeating it):
-
-1. **Checks.** While working, run the checks for the part you changed without being asked. Before closing, run every
-   check this repository requires for the change on the final version of the code. If one fails or cannot be run, the
-   card does not get `Done`.
-2. **Independent review.** A fresh pass, not the context that wrote the code, re-checks the work. Fix clear findings at
-   once. A real choice goes to the owner: ask, or in an unattended run take the narrowest fix and write the question
-   into the card.
-3. **Wiki.** The page for the area describes what the card shipped, in the same PR.
-4. **Close.** Set `**Status**: Done`, append `## Resolution [YYYY-MM-DD]` with `**Closed by**` and `**Review**` (who
-   reviewed, what was found, how it was settled), `git mv` the card to `tasks/done/` and run
-   `python3 .agent/scripts/delivery/task_archive.py`. Never delete a card. Opening a PR alone does not close it.
-
-The "Task cards" workflow checks the cards of every PR (`.agent/scripts/dev/validate_task.py --changed`). It cannot tell
-whether a review really happened, so never write a `**Review**` line for a review nobody did.
 
 ---
 
