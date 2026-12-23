@@ -2,15 +2,16 @@
 
 > This file is auto-provisioned by the Antigravity Kit from `prompt-library`, **once, on first
 > deploy only** — `distribute-agentic-kit.yml` copies it here only if this repo has no
-> `CLAUDE.md` yet. After that, this repo owns and maintains its own copy: editing
-> `.agent/templates/CLAUDE.md` in `prompt-library` and pushing to main will **not** update this
-> file again, in this repo or any other already-provisioned one — it only affects repos added to
-> `.github/distribution.yml` for the first time afterward.
+> `CLAUDE.md` yet. After that, this repo owns this file: edit it here. Editing
+> `.agent/templates/CLAUDE.md` in `prompt-library` only affects repos that have no `CLAUDE.md` yet.
 >
-> Content that must reach every repo automatically and unattended — including this one, on every
-> kit sync — belongs in `.agent/ARCHITECTURE.md` instead (synced weekly and on every push to
-> `main` touching `.agent/**`), not here. That's why the "Architecture Reference" section below
-> `@`-includes it: edit there, not here, for anything meant to be kit-wide and self-updating.
+> Kit files under `.agent/` are synced from `prompt-library` (weekly and on every push to its
+> `main` that touches `.agent/**` or `.claude/**`), so do not edit them here. Not synced, so this
+> repo's own: `.agent/KNOWLEDGE.md`, `.agent/KNOWLEDGE_MAP.md`, `.agent/rules/LESSONS_LEARNED.md`.
+
+## What this is
+
+_To be filled in: what the project does, its place among sibling repos, its goal, and where things live._
 
 ## Task Queue
 
@@ -38,6 +39,10 @@ in `tasks/deferred/`), `Done` (card in `tasks/done/`); a note may follow the val
 The "Task cards" workflow checks the cards of every PR (`.agent/scripts/dev/validate_task.py --changed`). It cannot tell
 whether a review really happened, so never write a `**Review**` line for a review nobody did.
 
+## Commands
+
+_To be filled in: build, targeted test, lint, and the full check before closing a card. List only commands that work._
+
 ## Technical Standards & Engineering Rules
 
 @.agent/KNOWLEDGE.md
@@ -51,4 +56,5 @@ Do not edit `.claude/agents/` directly — they are regenerated on each kit sync
 
 ## Architecture Reference
 
-@.agent/ARCHITECTURE.md
+`.agent/ARCHITECTURE.md` (the large catalogue of agents, skills and scripts) is not loaded: read it on demand. The task
+archive policy is in its "Task Archive Policy" section.

@@ -909,7 +909,7 @@ A thin adapter layer in `.claude/` makes the same agents and skills available to
 
 ### Files Added for Claude Code
 
-- `CLAUDE.md` (repo root) — Claude Code entry point, @includes KNOWLEDGE.md + ARCHITECTURE.md
+- `CLAUDE.md` (repo root) — Claude Code entry point, @includes KNOWLEDGE.md (in `prompt-library` also SESSION_CONTEXT.md); ARCHITECTURE.md is meant to be read on demand
 - `.agent/templates/CLAUDE.md` — Template provisioned to target repos on first CI deploy
 - `.claude/settings.json` — MCP server config + `"agent": "orchestrator"` for auto-routing
 - `~/.claude/.mcp.json` — User-level MCP config (skill-server at absolute path)

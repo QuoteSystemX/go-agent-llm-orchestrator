@@ -3,7 +3,7 @@
 quality_tracker.py — Agent quality monitoring via GitHub PR labels
 
 Two modes:
-  1. --record-event: called by agent-quality.yml on each PR event (writes JSONL log)
+  1. --record-event: called by agent-quality.yml when a PR is closed (writes JSONL log)
   2. --output FILE:  called by agent-feedback.yml weekly (aggregates log → markdown report)
 
 Label convention (set by human reviewers on agent-generated PRs):
