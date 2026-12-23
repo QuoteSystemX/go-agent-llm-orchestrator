@@ -131,14 +131,6 @@ A risk review is complete when:
 - Pre-mortem is written for changes rated ⚠️ or higher.
 - Risk Assessment Report is appended to the PR or task.
 
----
-
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.
-
 
 ---
 

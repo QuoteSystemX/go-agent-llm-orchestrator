@@ -259,9 +259,3 @@ git log --oneline -1 src/cache/
 | `doc_healer.py` | `python3 .agent/scripts/dev/doc_healer.py` | Automatically heal documentation drift in `.agent/FILE_REGISTRY.md` |
 | `adr_generator.py` | `python3 .agent/scripts/knowledge/adr_generator.py` | Generate ADR scaffolding in wiki/decisions/ |
 | `knowledge_synergy.py` | `python3 .agent/scripts/knowledge_synergy.py` | Export repository ADRs to the Global Brain |
-
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.

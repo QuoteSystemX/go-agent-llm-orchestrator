@@ -123,9 +123,3 @@ When analyzing a legacy file, produce:
 | `code_polisher.py` | `python3 .agent/scripts/dev/code_polisher.py` | Remove dead code, enforce naming, simplify logic after refactor |
 | `drift_detector.py` | `python3 .agent/scripts/health/drift_detector.py` | Detect documentation lag after code modernization |
 | `semantic_experience.py` | `python3 .agent/scripts/models/semantic_experience.py "<query>"` | Search LESSONS_LEARNED for past mistakes on similar legacy patterns |
-
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.

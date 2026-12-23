@@ -34,7 +34,6 @@ RSYNC_EXCLUDES = [
     "--exclude=data/",
     "--exclude=.shared/",
     "--exclude=rules/LESSONS_LEARNED.md",
-    "--exclude=KNOWLEDGE.md",
     "--exclude=KNOWLEDGE_MAP.md",
     "--exclude=*.db",
     "--exclude=skill.lock",
@@ -47,6 +46,9 @@ RSYNC_EXCLUDES = [
 EPIC_MUST_BE_PRESENT = [
     # STORY-3.3 SIGTERM Channel
     "scripts/orchestration/daemon/server.py",
+    # Shared rules, one copy for every repository
+    "KNOWLEDGE.md",
+    "KNOWLEDGE_REFERENCE.md",
     # STORY-2 INBOX v2
     "config/inbox.schema.json",
     "scripts/communication/inbox.py",

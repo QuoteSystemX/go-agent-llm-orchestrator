@@ -94,11 +94,6 @@ Before declaring a service "Production Ready", you **MUST**:
 | `post_mortem_runner.py` | `python3 .agent/scripts/analysis/post_mortem_runner.py` | Analyze failure logs, generate Mermaid post-mortem timeline |
 | `guardrail_monitor.py` | `python3 .agent/scripts/health/guardrail_monitor.py` | Validate commands against watchdog rules before execution |
 
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.
 
 ---
 

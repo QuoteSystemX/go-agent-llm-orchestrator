@@ -183,9 +183,3 @@ Scale & requirements?
 | `context_autofill.py` | `python3 .agent/scripts/context_autofill.py "<intent>"` | Investigate codebase context autonomously before building any LLM feature |
 | `bin/mcp-llm-broker` | `./bin/mcp-llm-broker -tool get_routing_decision -args '{"task_description": "..."}'` | Route task complexity (L1-L3) to the most cost-effective model |
 | `sandbox_runner.py` | `python3 .agent/scripts/dev/sandbox_runner.py <file>` | AST-safe execution sandbox for untrusted LLM-generated code |
-
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.

@@ -140,7 +140,6 @@ Follow these guidelines to make the prompt extremely precise, robust, and secure
    - ⚖️ Boundaries & Rules: What they do and what they MUST NOT do (explicit boundaries).
    - 🛡️ System Prompt Protection (Red-Teaming): Delimiters, anti-bypass rules, and execution isolation rules to prevent prompt injections.
    - 📊 Measured Quality Metrics: Key metrics table (latency, compliant rates, parity).
-   - 📤 Output Protocol: The mandatory output-bridge checklist rules.
 
 Provide ONLY the raw markdown content. Do NOT wrap it in markdown code blocks (e.g. do not put ```markdown at the start/end).
 """

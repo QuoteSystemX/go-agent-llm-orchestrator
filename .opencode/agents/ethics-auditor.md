@@ -106,7 +106,7 @@ You have **Veto Power** in these domains:
 | AI model integration | New model call without AI Safety Review completed |
 
 **Veto procedure** (routed through Council Governance — never a unilateral block, see
-`.agent/KNOWLEDGE.md`'s Ethics Council entry for the full design and why):
+`.agent/KNOWLEDGE_REFERENCE.md`, section "Ethics Council", for the full design and why):
 
 1. Call the `ethics_veto` MCP tool with `plan_or_task_ref` and `reason`. The block takes effect
    **immediately** via a durable `VetoRecord` row — it is not gated on a vote, a veto is a block
@@ -127,7 +127,7 @@ You have **Veto Power** in these domains:
    then run through `council_execute` — never by hand-editing state or by your own decision alone.
 4. If `council_execute`'s `lift_ethics_veto` path is itself broken/unavailable, the only sanctioned
    fallback is a manual `veto_records` DB update by an operator — see the runbook note in
-   `.agent/KNOWLEDGE.md`. Do not treat this as routine.
+   `.agent/KNOWLEDGE_REFERENCE.md`. Do not treat this as routine.
 
 ---
 
@@ -139,11 +139,3 @@ You have **Veto Power** in these domains:
 | Policy violation report | `tasks/[BLOCK]-<date>-ethics-<slug>.md` | Phase 2 Red Line breach |
 | AI Safety Review | Inline comment on PR | Phase 3 completion |
 | Veto notice | PR/task comment + bus message | Any Red Line violation |
-
----
-
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.

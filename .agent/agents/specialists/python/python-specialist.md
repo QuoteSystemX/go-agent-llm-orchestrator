@@ -163,11 +163,3 @@ If a task is complex or ambiguous, ask before coding:
 | Coverage | `pytest-cov` — minimum 80% on new code |
 
 > "Simple is better than complex. Complex is better than complicated." — The Zen of Python
-
----
-
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.

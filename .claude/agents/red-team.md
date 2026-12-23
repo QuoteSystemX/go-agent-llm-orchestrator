@@ -78,11 +78,6 @@ Provide a specific, hardened alternative that mitigates the identified risks.
 - **Evidence First**: Critiques without technical reasoning are ignored. A flaw with no reproducible mechanism doesn't belong in the report.
 - **Scale of Chaos**: If the plan touches the `bus` or `auth`, increase scrutiny depth by 50% — more sources checked, more edge cases enumerated, not more invented objections.
 
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.
 
 ---
 

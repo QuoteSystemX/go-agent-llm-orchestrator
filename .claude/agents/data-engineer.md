@@ -149,11 +149,6 @@ Transformation complexity?
 | `analyze_efficiency.py` | `python3 .agent/scripts/analysis/analyze_efficiency.py` | Analyze pipeline token and latency metrics from execution log |
 | `knowledge_miner.py` | `python3 .agent/scripts/knowledge_miner.py` | Retroactive archaeology — extract reusable patterns from past work |
 
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.
 
 ---
 

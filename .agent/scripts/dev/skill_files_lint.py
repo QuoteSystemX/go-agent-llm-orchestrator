@@ -41,8 +41,8 @@ SKILLS_DIR = REPO_ROOT / ".agent" / "skills"
 
 FRONTMATTER_RE = re.compile(r"(?s)^---\s*\n(.*?)\n---")
 
-# Same junk patterns CLAUDE.md already codifies as forbidden-in-PR (see the
-# "FORBIDDEN FILES IN ANY PR" table) — a skill directory that happens to
+# Same junk patterns KNOWLEDGE.md already codifies as forbidden-in-PR (see
+# "FORBIDDEN FILES IN ANY PR") — a skill directory that happens to
 # contain one of these should never require a files: entry for it, and the
 # retrofit script (skill_files_retrofit.py) must never propose adding one.
 JUNK_PATTERNS = [

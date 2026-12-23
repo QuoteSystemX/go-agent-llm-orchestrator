@@ -30,6 +30,15 @@ Each phase MUST receive explicit user approval before the next begins.
 | Stories → Sprint      | User selects tasks from backlog           |
 | Sprint → Execution    | Sprint board frozen, Jules picks up tasks |
 
+## Phase Rules
+
+- **Phase Gate Enforcement**: No BMAD phase may begin without the previous phase's artifact existing in `wiki/`. Agents MUST NOT skip phases.
+- **Artifact Immutability**: Once a phase artifact has an approval marker, only the `analyst` agent may modify it, and only via a new PR.
+- **[STORY] = [FEAT] for routing**: Agents picking up `[STORY]` cards treat them identically to `[FEAT]` cards. Same routing logic, same PR conventions.
+- **[EPIC] cards are non-executable**: `[EPIC]` cards group stories for tracking only. They are never picked up by execution agents (backend-specialist, etc.).
+- **Sprint board as execution priority**: If `wiki/sprints/sprint-NN.md` exists, execution agents should respect the sprint priority order when selecting tasks from `tasks/`.
+- **BMAD artifacts in wiki/**: All BMAD phase artifacts (BRIEF.md, PRD.md, ARCHITECTURE.md, sprints/) live in the repository's `wiki/` directory. Templates are in `.agent/wiki-templates/`.
+
 ## Artifact Contracts
 
 ### BRIEF.md (Discovery Output)

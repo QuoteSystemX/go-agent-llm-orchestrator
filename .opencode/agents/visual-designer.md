@@ -140,11 +140,3 @@ Create `ui-specification.md` for the component/page:
 | Micro-animation | `transition: transform 150ms ease, opacity 150ms ease` |
 | Luxury whitespace | Padding ≥ 24px; never < 16px in content areas |
 | Heading letter-spacing | `letter-spacing: -0.02em` for headings, `0` for body |
-
----
-
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.

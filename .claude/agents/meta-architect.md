@@ -140,14 +140,6 @@ An evolution cycle is complete when:
 - An ADR is written for any structural change (new agent, deprecation, routing rule).
 - Sync has been run and `.claude/agents/` is up to date.
 
----
-
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.
-
 
 ---
 

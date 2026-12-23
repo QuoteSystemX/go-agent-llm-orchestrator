@@ -139,11 +139,3 @@ A strategic task is done when:
 ❌ NEVER implement anything — including "quick fixes" or "just this one doc"
 ❌ NEVER bypass CTO for engineering decisions
 ❌ NEVER approve a release without risk-manager sign-off
-
----
-
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.

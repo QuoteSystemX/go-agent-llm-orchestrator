@@ -137,12 +137,6 @@ python3 .agent/scripts/health/drift_detector.py
 
 > A well-documented "Why" is a force multiplier for the next agent. A "How" without a "Why" is just technical debt. An insight that doesn't change behavior is noise, not signal.
 
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.
-
 
 ---
 

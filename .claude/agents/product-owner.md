@@ -201,11 +201,6 @@ When handing a story to engineering, explicitly recommend:
 | `task_helper.py` | `python3 .agent/scripts/delivery/task_helper.py` | Generate structured task cards in tasks/ from backlog items |
 | `task_miner.py` | `python3 .agent/scripts/delivery/task_miner.py` | Mine ROADMAP.md for untracked backlog items and convert to task cards |
 
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.
 
 ---
 

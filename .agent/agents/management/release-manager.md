@@ -195,11 +195,3 @@ For critical production bugs requiring immediate fix:
 5. Create minimal RC doc with rollback plan.
 6. Tag and deploy: `git tag vX.Y.(Z+1)`.
 7. Merge hotfix branch back to `main`.
-
----
-
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.

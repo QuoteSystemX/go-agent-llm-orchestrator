@@ -25,7 +25,8 @@ Unified Agent Kit is a modular system consisting of:
 ├── ARCHITECTURE.md          # This file
 ├── FILE_REGISTRY.md         # One row per file, written by doc_healer.py (not loaded into sessions)
 ├── DEPENDENCY_GRAPH.md      # Import graph, written by visualize_deps.py (not loaded into sessions)
-├── KNOWLEDGE.md             # Global Rules, Context, and Orchestration Standards
+├── KNOWLEDGE.md             # Shared rules, the same file in every repository
+├── KNOWLEDGE_REFERENCE.md   # Governance and self-healing mechanisms (read on demand)
 ├── agents/                  # Specialist Agents profiles (.md)
 ├── skills/                  # Skills (Domain-specific knowledge modules)
 ├── workflows/               # Slash Commands for Unified Agent
@@ -520,9 +521,9 @@ Master validation scripts that orchestrate skill-level scripts.
 | `requirement_expander.py` | Hybrid knowledge expansion     | /prd, /architecture      |
 | `auto_adr_drafter.py`  | Autonomous ADR drafting        | Phase 3 Architecture     |
 | `bin/browser-bridge`    | Browser connectivity manager     | Every web/browser task   |
-| `output_bridge.py`     | Agent output validator & Red-Team Gate | Every final response     |
-| `guardrail_middleware.py` | Extensible GuardrailPipeline — composes check functions with halt_on_fail semantics | Every final response |
-| `.agent/scripts/dev/checks/anthropic_safety.py` | Anthropic LLM safety classifier (haiku) — harmful_instructions, prompt_injection, pii_leak, jailbreak | Every final response |
+| `output_bridge.py`     | Agent output validator & Red-Team Gate | Optional, by hand        |
+| `guardrail_middleware.py` | Extensible GuardrailPipeline — composes check functions with halt_on_fail semantics | When `output_bridge.py` is run |
+| `.agent/scripts/dev/checks/anthropic_safety.py` | Anthropic LLM safety classifier (haiku) — harmful_instructions, prompt_injection, pii_leak, jailbreak | When `output_bridge.py` is run |
 | `self_healer.py`       | Autonomous Script Repair Wrapper       | Tool execution           |
 | `skill_discovery.py`   | JIT Skill Acquisition (URL Fetcher)    | Knowledge expansion      |
 | `sandbox_runner.py`    | Safe Code Sandbox (AST + Isolation)    | Untrusted code execution |
@@ -982,10 +983,9 @@ The kit implements a self-healing loop inspired by high-reliability systems.
 
 ### 2. Council of Sages (Consensus)
 
-Mandatory multi-agent review for architectural decisions.
+Multi-agent review of architecture decisions; when it is required is defined in `.agent/KNOWLEDGE.md`.
 
 - **Workflow**: Draft → Challenge (Red-Team) → Defense (Proposer) → Verdict (Arbitrator).
-- **Enforcement**: ADRs without an `approved` verdict on the bus are blocked by the Pre-Commit Gate.
 
 ### 3. Global Knowledge Layer (Global Brain)
 
@@ -1013,5 +1013,5 @@ The kit implements a provider-agnostic cognitive layer that bridges Antigravity 
 
 ### 3. Safety Gate & AST Sandbox
 
-- **Red-Team Gate**: Instrumented in `output_bridge.py`. Critical infrastructure or security changes are automatically audited by `security_scan.py` and `threat_modeler.py` before completion.
+- **Red-Team Gate**: Part of the optional `output_bridge.py`: when it is run, critical infrastructure or security changes are audited by `security_scan.py` and `threat_modeler.py`.
 - **Safe Execution**: `sandbox_runner.py` uses AST static analysis to block dangerous code and executes in a restricted, temporary environment.

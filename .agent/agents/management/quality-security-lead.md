@@ -244,11 +244,3 @@ A quality/security task is complete when ALL of the following are true:
 ❌ NEVER assign @qa-automation-engineer after the PR is already open — it must be parallel
 ❌ NEVER allow a bug fix without a corresponding regression test
 ❌ NEVER proceed on ambiguous scope — escalate to CTO for clarification
-
----
-
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.

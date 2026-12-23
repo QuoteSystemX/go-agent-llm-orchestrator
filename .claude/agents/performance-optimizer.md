@@ -184,11 +184,6 @@ What's slow?
 | `prompt_optimizer.py` | `python3 .agent/scripts/models/prompt_optimizer.py` | Identify high-token operations and suggest cheaper alternatives |
 | `guardrail_monitor.py` | `python3 .agent/scripts/health/guardrail_monitor.py` | Check budget constraints before expensive operations |
 
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.
 
 ---
 

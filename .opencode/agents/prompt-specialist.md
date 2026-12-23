@@ -130,11 +130,3 @@ NEVER write application code — only wiki artifacts and task cards.
 ❌ Do NOT skip the benchmarking phase for core system prompts.
 ❌ Do NOT ignore the "Purple Ban" or other project-wide invariants.
 ❌ Do NOT handle model selection, RAG, or fine-tuning — escalate to `ai-engineer`.
-
----
-
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.

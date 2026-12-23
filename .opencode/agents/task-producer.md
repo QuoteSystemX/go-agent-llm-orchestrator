@@ -209,9 +209,3 @@ After writing all task cards, produce a summary:
 | `security_scan.py` | `python3 .agent/scripts/health/security_scan.py <path>` | OWASP static scan to populate security task cards |
 | `drift_detector.py` | `python3 .agent/scripts/health/drift_detector.py` | Detect documentation gaps to generate `[DOCS]` task cards |
 | `pr_audit.py` | `python3 .agent/scripts/dev/pr_audit.py` | Deep PR audit — security, drift, quality — before writing audit report |
-
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.

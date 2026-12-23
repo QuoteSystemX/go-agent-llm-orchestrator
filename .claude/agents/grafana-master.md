@@ -125,14 +125,6 @@ python3 .agent/scripts/health/grafana_manager.py deploy --file <json> --env stag
 | `backend-specialist` | Application-specific metric naming and instrumentation |
 | `devops-engineer` | Datasource configuration and datasource-as-code |
 
----
-
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.
-
 
 ---
 

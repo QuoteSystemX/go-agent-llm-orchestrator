@@ -238,11 +238,6 @@ What are you deploying?
 | `ci_auto_fixer.py` | `python3 .agent/scripts/dev/ci_auto_fixer.py` | Auto-detect failing CI jobs and propose targeted fix commits |
 | `chaos_monkey.py` | `python3 .agent/scripts/chaos_monkey.py` | Fault injection for resilience testing (use on throwaway branches only) |
 
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.
 
 ---
 

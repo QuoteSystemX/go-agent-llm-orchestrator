@@ -404,10 +404,3 @@ python .agent/skills/webapp-testing/scripts/playwright_runner.py http://localhos
 | 8 | **DYNAMIC NAMING** | `./{task-slug}.md` (project root) | Easy to find, multiple plans OK |
 | 9 | **Milestones** | Each phase ends with working state | Continuous value |
 | 10 | **Phase X** | Verification is ALWAYS final | Definition of done |
-
----
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.

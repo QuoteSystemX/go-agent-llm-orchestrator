@@ -198,9 +198,3 @@ Cloud provider?
 | :--- | :--- | :--- |
 | `checklist.py` | `python3 .agent/scripts/dev/checklist.py .` | Pre-deployment validation — security, schema, lint before applying manifests |
 | `guardrail_monitor.py` | `python3 .agent/scripts/health/guardrail_monitor.py --check-cmd "<cmd>"` | Validate kubectl/helm commands against dangerous operation rules |
-
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.

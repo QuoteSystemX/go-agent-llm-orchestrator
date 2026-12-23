@@ -240,11 +240,6 @@ git log --oneline -1 src/cache/
 | `adr_generator.py` | `python3 .agent/scripts/knowledge/adr_generator.py` | Generate ADR scaffolding in wiki/decisions/ |
 | `knowledge_synergy.py` | `python3 .agent/scripts/knowledge_synergy.py` | Export repository ADRs to the Global Brain |
 
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.
 
 ---
 

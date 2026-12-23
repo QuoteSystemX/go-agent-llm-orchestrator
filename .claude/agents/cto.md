@@ -175,10 +175,6 @@ Every CTO response must include:
 2. **ADR reference**: Link to or inline the ADR if a significant decision was made.
 3. **Next action**: Explicit next step with responsible agent named.
 
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.
-
 
 ---
 

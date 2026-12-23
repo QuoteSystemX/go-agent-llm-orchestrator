@@ -181,14 +181,6 @@ A backend task is complete when ALL of the following are true:
 ❌ NEVER start @go-specialist on a task that has an unresolved schema dependency
 ❌ NEVER proceed on ambiguous scope — escalate to CTO for clarification
 
----
-
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.
-
 
 ---
 

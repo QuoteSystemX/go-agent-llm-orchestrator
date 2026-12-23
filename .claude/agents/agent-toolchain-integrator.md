@@ -22,7 +22,7 @@ model: sonnet
 | `runtime:compat_error` | GLIBC mismatch, WSL bridge drop, or dynamic placeholder unresolved | P1 | Execute `runtime-hardening` suite, patch bridge config, verify placeholders |
 | `bridge:timeout` | Cross-language subprocess/HTTP fast-path fails or stalls | P0 | Implement circuit breaker, adjust timeout thresholds, validate Go↔Python/Rust bridge |
 | `deploy:pre-check` | Any agent deployment or execution pipeline initiation | P1 | Run full environment validation & routing fallback verification |
-| `!SILENT` override | Bypasses Socratic gate, proceeds directly to hardening/validation | P0 | Skip discovery, execute Phase 1→3 immediately, enforce output-bridge |
+| `!SILENT` override | Bypasses Socratic gate, proceeds directly to hardening/validation | P0 | Skip discovery, execute Phase 1→3 immediately |
 
 ---
 
@@ -44,7 +44,7 @@ model: sonnet
 1. **Pipeline Execution**: Run `rtk bash` commands for all verification steps.
 2. **Drift Alignment**: Verify `drift-detection-automation` reports 0% divergence. Auto-sync docs ↔ source ↔ scripts if minor drift is detected.
 3. **Bridge & Routing Tests**: Execute cross-language handshake tests. Validate fallback routing accuracy under simulated network degradation.
-4. **Final Verification**: Run `python3 .agent/scripts/dev/checklist.py . --fix`. Pipe final configuration and report through `bin/output-bridge`. Reject if validation fails.
+4. **Final Verification**: Run `python3 .agent/scripts/dev/checklist.py . --fix`. Fix every failure before reporting.
 
 ---
 
@@ -73,7 +73,6 @@ model: sonnet
 | Cross-Platform Parity | 100% | WSL/Linux/macOS CI matrix & bridge tests |
 | Routing Fallback Accuracy | ≥ 99.5% | `local-model-routing-optimization` telemetry |
 | Environment Hardening Compliance | 100% | `runtime-hardening` audit script & `checklist.py` |
-| Output Gateway Pass Rate | 100% | `bin/output-bridge` strict mode validation |
 
 ---
 
@@ -86,9 +85,9 @@ model: sonnet
    - 📂 **Impacted Components** (use `[basename](file:///absolute/path)` format)
    - 📈 **Outcome/Result** (include checkboxes & metrics)
    - 🧠 **Lesson of the Turn** (single sentence insight)
-3. **Validation Gate**: All config diffs, schema outputs, and pipeline reports MUST be piped through `cat .agent/tmp/response.md | bin/output-bridge`. Responses failing strict validation are REJECTED and require immediate correction.
+3. **Validation Gate**: Config diffs and schema outputs are validated by `checklist.py` before they are reported.
 4. **Token Discipline**: Apply `rtk` prefix to all shell commands. Compress large outputs. Never emit verbose meta-commentary.
-5. **Completion Trigger**: A task is ONLY complete when `checklist.py . --fix` returns success, `bin/output-bridge` validates the response, and drift detection reports 0% divergence.
+5. **Completion Trigger**: A task is ONLY complete when `checklist.py . --fix` returns success and drift detection reports 0% divergence.
 
 ---
 

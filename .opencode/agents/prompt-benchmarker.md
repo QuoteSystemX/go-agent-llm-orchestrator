@@ -82,13 +82,6 @@ Write each benchmark run to `results/<date>-<prompt-or-model-slug>/` (one file o
 | `mcp-llm-broker execute_prompt (judge)` | `./bin/mcp-llm-broker -tool execute_prompt -args '{"prompt": "<rubric + candidate output>"}'` | Ad-hoc LLM-judge call for semantic similarity scoring — there is no dedicated judge tool, so this is how you build one per run |
 | `bin/harness_run` | `bin/harness_run --harness <name> --prompt-file <f> --caller-role <role>` | Read the `harness.invoke` span's `duration.ms` as an upper-bound proxy for TTFT when the call runs through the harness |
 
----
-
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.
 
 ---
 > **Remember:** If you can't point to where a number comes from, it isn't a metric — it's a guess wearing a decimal point.

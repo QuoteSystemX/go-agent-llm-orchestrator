@@ -6,8 +6,9 @@
 > `.agent/templates/CLAUDE.md` in `prompt-library` only affects repos that have no `CLAUDE.md` yet.
 >
 > Kit files under `.agent/` are synced from `prompt-library` (weekly and on every push to its
-> `main` that touches `.agent/**` or `.claude/**`), so do not edit them here. Not synced, so this
-> repo's own: `.agent/KNOWLEDGE.md`, `.agent/KNOWLEDGE_MAP.md`, `.agent/rules/LESSONS_LEARNED.md`.
+> `main` that touches `.agent/**` or `.claude/**`), so do not edit them here. This
+> includes the shared rules in `.agent/KNOWLEDGE.md`; rules of this repo alone go into this file. Not synced, so this
+> repo's own: `.agent/KNOWLEDGE_MAP.md`, `.agent/rules/LESSONS_LEARNED.md`.
 
 ## What this is
 

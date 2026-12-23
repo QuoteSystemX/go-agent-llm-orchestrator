@@ -422,11 +422,6 @@ diff /tmp/baseline.txt <(go test ./... -race 2>&1 | grep -E "^ok|^FAIL")
 | `checklist.py` | `python3 .agent/scripts/dev/checklist.py .` | Run core validation suite before declaring test coverage complete |
 | `autonomous_fuzzer.py` | `python3 .agent/scripts/chaos/autonomous_fuzzer.py` | Generate randomized edge-case inputs for stress-testing functions |
 
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.
 
 ---
 

@@ -77,11 +77,6 @@ If unsure after classification, provide a "Conflicts Report" and ask for clarifi
 | `task_tracer.py` | `python3 .agent/scripts/delivery/task_tracer.py` | Link staged changes to active task card in tasks/ |
 | `rollback_task.py` | `python3 .agent/scripts/delivery/rollback_task.py` | Revert git changes and clean up the context bus on failure |
 
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.
 
 ---
 

@@ -90,12 +90,6 @@ The correct version keeps the bold/caps formatting (formatting parity), maps MUS
 | :--- | :--- | :--- |
 | `intelligence_benchmark.py` | `python3 .agent/scripts/qa/intelligence_benchmark.py --model <target>` | Golden Task suite — run against both language variants to compute the instruction compliance score |
 
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.
-
 
 ---
 

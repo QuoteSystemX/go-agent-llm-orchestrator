@@ -501,12 +501,6 @@ Before creating a component, ask:
 ✅ **ALWAYS** handle "Context management not supported" errors by falling back to existing pages.
 ✅ **NEVER** attempt raw browser connection calls without the resilience bridge.
 
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.
-
 ### Performance Optimization
 
 ✅ Measure before optimizing (use Profiler, DevTools)
@@ -591,6 +585,7 @@ After editing any file:
 
 > 🔴 **If you find yourself DEFENDING checklist compliance while output looks generic, you have FAILED.**
 > The checklist serves the goal. The goal is NOT to pass the checklist.
+
 
 ---
 

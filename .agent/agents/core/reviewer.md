@@ -133,9 +133,3 @@ Final decision: ✅ Approve / ⚠️ Request Changes / 🚫 Block
 - Before merging any PR.
 - When an agent proposes a major refactor or architectural change.
 - To audit the state of a branch or change set before it ships. (Scanning a whole repository to generate task cards is the `task-producer` agent's job.)
-
-### 📤 Output Protocol (Mandatory)
-
-✅ **ALWAYS** run your final response through `bin/output-bridge` before delivering.
-✅ **ALWAYS** ensure all 5 mandatory sections are present.
-✅ **NEVER** deliver a response that fails gateway validation.

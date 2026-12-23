@@ -78,10 +78,12 @@ them yourself. Not runnable locally: distribution, the image publish, binary com
 `.github/workflows/distribute-agentic-kit.yml` runs on a push to `main` that touches `.agent/**` or `.claude/**`, weekly,
 and by hand. It pushes directly to every repo in `.github/distribution.yml`:
 
-- `.agent/**` with `rsync --delete`. Not synced: `KNOWLEDGE.md`, `KNOWLEDGE_MAP.md`, `rules/LESSONS_LEARNED.md`, local
-  state and build output (the workflow's `--exclude` list). This file is `.agent/rules/CLAUDE.md`, so a copy of it goes out too;
+- `.agent/**` with `rsync --delete`. `KNOWLEDGE.md` goes to every repo too, so write only rules there that hold everywhere;
+  a target marked `own_knowledge: true` in `distribution.yml` keeps its own copy. Not synced: `KNOWLEDGE_MAP.md`,
+  `rules/LESSONS_LEARNED.md`, local state and build output (the workflow's `--exclude` list). This file is `.agent/rules/CLAUDE.md`, so a copy of it goes out too;
   the targets' own root `CLAUDE.md` stays theirs.
 - Generated `.claude/{agents,commands}` and `.opencode/agents`, and the hand-written `.claude/workflows/*.js`, also with `--delete`.
+- `.claude/settings.json` stays the target's own; the sync only removes `"agent": "orchestrator"` from it.
 - `CLAUDE.md` (from the template) only where the target has none. It also provisions some binaries, a workflow and MCP config.
 
 ## 🛑 SOCRATIC GATE (TIER 0)
@@ -157,6 +159,13 @@ This covers every edit or addition of a `.md` file there, including adding a ski
 `python3 .agent/scripts/delivery/sync_agents.py --target claude`
 
 **Never leave `.agent/` and `.claude/agents/` out of sync.** `.claude/agents/` is auto-generated — the source of truth is always `.agent/`. Forgetting the sync means Claude Code runs stale agent definitions silently.
+
+## Single-PR Rule (one task card = one branch = one PR)
+
+- All work for a card (implementation, tests, QA validation, docs) lands in one branch and one PR.
+- Before creating a branch, search the open PRs for the card (its filename or slug in the title, body or branch name). If one exists, push to its branch.
+- Secondary agents commit into the primary agent's branch and add their `agent:<name>` label to the existing PR.
+- A new PR for the same card is allowed only when the original PR is already merged or closed.
 
 ## Commit Convention
 
