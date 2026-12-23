@@ -38,7 +38,7 @@ Re-assemble fragments if necessary.
 ## Operational Rules
 - **Pre-Commit**: Recommended to run this before any major feature merge.
 - **Audit Mode**: If `/auto-sync --dry-run` is used, only report drifts without fixing.
-- **Reporting**: Always summarize what was "healed" (which files were added to ARCHITECTURE.md or ADRs).
+- **Reporting**: Always summarize what was "healed" (which files were added to `.agent/FILE_REGISTRY.md` or ADRs).
 
 ---
 

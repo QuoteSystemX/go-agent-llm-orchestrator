@@ -69,5 +69,18 @@ func main() {}
         self.assertIn("graph TD", res)
         self.assertIn("agent --> utils", res)
 
+    def test_graph_goes_to_its_own_file(self):
+        scripts_dir = self.test_root / ".agent" / "scripts"
+        scripts_dir.mkdir(parents=True)
+        (scripts_dir / "agent.py").write_text("import utils")
+        arch = self.test_root / ".agent" / "ARCHITECTURE.md"
+        arch.write_text("<!-- DEPENDENCY_GRAPH_START -->\n<!-- DEPENDENCY_GRAPH_END -->\n")
+        graph = self.test_root / ".agent" / "DEPENDENCY_GRAPH.md"
+        graph.write_text("old")
+
+        self.assertIn("diagram updated", visualizer.generate_mermaid())
+        self.assertIn("agent --> utils", graph.read_text())
+        self.assertNotIn("agent --> utils", arch.read_text())
+
 if __name__ == "__main__":
     unittest.main()

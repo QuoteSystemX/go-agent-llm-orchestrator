@@ -130,6 +130,9 @@ class TestSyncAgents(unittest.TestCase):
         self.assertEqual(self._claude_model_line("model: bogus\n"), "model: sonnet")
         self.assertEqual(self._claude_model_line("model: L4\n", is_workflow=True), "model: sonnet")
 
+    def test_claude_settings_set_no_default_agent(self):
+        self.assertNotIn("agent", json.loads(sync_agents.build_claude_settings()))
+
     def test_build_command_file_frontmatter_first(self):
         src = self.test_root / ".agent" / "workflows" / "cmd.md"
         src.parent.mkdir(parents=True, exist_ok=True)

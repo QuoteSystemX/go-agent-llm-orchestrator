@@ -64,7 +64,7 @@ For AI-assisted software systems, the `ethics-auditor` agent must compile an eth
 Run `doc_healer.py` immediately after editing structural directories or packages to update the system map.
 
 ```bash
-# Analyze repository changes and heal doc drift in ARCHITECTURE.md
+# Analyze repository changes and heal doc drift in .agent/FILE_REGISTRY.md
 python3 .agent/scripts/dev/doc_healer.py --heal
 ```
 

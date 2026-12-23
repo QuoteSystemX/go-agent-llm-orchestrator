@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 """Doc Healer — Automatically repairs documentation drift by describing new files.
+
+Rows go to .agent/FILE_REGISTRY.md, not to ARCHITECTURE.md: the catalogue is read by
+agents, so it must not grow with every new script.
 """
 import sys
 import os
@@ -22,6 +25,19 @@ try:
 except ImportError:
     REPO_ROOT = _SCRIPTS_DIR.parents[1]
 
+TABLE_HEADER = "| File | Description |\n| --- | --- |\n"
+REGISTRY_HEADER = "# File Registry\n\n" + TABLE_HEADER
+
+
+def add_row(content: str, file_path: str, desc: str) -> str:
+    """Append the file's row unless the registry already has one."""
+    if f"| `{file_path}` |" in content:
+        return content
+    if "| --- | --- |" not in content:
+        content = content.rstrip("\n") + "\n\n" + TABLE_HEADER
+    return f"{content.rstrip(chr(10))}\n| `{file_path}` | {desc.replace('|', '/')} |\n"
+
+
 def heal_docs():
     import drift_detector
     import visualize_deps
@@ -31,15 +47,12 @@ def heal_docs():
     if not file_drifts:
         return "✅ No file drift detected. Documentation is healthy."
 
-    arch_path = REPO_ROOT / ".agent" / "ARCHITECTURE.md"
-    if not arch_path.exists():
-        return "❌ ARCHITECTURE.md not found."
-
-    content = arch_path.read_text(encoding="utf-8")
+    registry_path = REPO_ROOT / ".agent" / "FILE_REGISTRY.md"
+    content = registry_path.read_text(encoding="utf-8") if registry_path.exists() else REGISTRY_HEADER
     
     for drift in file_drifts:
         # Extract filename: "FILE DRIFT: path/to/file (modified but not in docs)"
-        match = re.search(r'FILE DRIFT: ([\w\./_-]+)', drift)
+        match = re.search(r'FILE DRIFT: (.+) \(', drift)
         if not match: continue
         
         file_path = match.group(1)
@@ -68,16 +81,11 @@ def heal_docs():
             pass
         # G2: bare except was catching SystemExit — changed to except Exception
 
-        # Add to ARCHITECTURE.md under a "Recent Additions" section
-        if "## 🆕 Recent Additions" not in content:
-            content += "\n\n## 🆕 Recent Additions\n\n| File | Description |\n| --- | --- |\n"
-        
-        entry = f"| `{file_path}` | {desc} |"
-        if entry not in content:
-            content += entry + "\n"
-            print(f"✨ Healed documentation for: {file_path}")
+        desc = desc or f"System module for {name}."
+        content = add_row(content, file_path, desc)
+        print(f"✨ Healed documentation for: {file_path}")
 
-    arch_path.write_text(content, encoding="utf-8")
+    registry_path.write_text(content, encoding="utf-8")
     
     # Auto-update dependency graph
     try:

@@ -65,7 +65,7 @@ Scripts in `.agent/scripts/dev/` for development tooling:
 - `.agent/scripts/dev/checklist.py` — full system audit and pre-deploy checklist
 - `.agent/scripts/dev/ci_auto_fixer.py` — auto-fixes CI failures with `ruff` and `go vet`
 - `.agent/scripts/dev/compile_rules.py` — compiles GEMINI rules from fragments
-- `.agent/scripts/dev/doc_healer.py` — repairs documentation drift in ARCHITECTURE.md
+- `.agent/scripts/dev/doc_healer.py` — repairs documentation drift, rows go to `.agent/FILE_REGISTRY.md`
 - `.agent/scripts/dev/drift_detector.py` — detects drift between docs and code
 - `.agent/scripts/dev/install_hooks.py` — installs git hooks for pre-commit checks
 - `.agent/scripts/dev/linter_debt_collector.py` — collects linter debt metrics

@@ -1096,7 +1096,6 @@ def build_claude_settings() -> str:
     """Generate canonical .claude/settings.json content from this script's constants."""
     import json as _json
     settings = {
-        "agent": "orchestrator",
         "enabledMcpjsonServers": [
             "skills-local", "github", "wikipedia", "browser", "filesystem", "shadcn"
         ],

@@ -28,6 +28,8 @@ class TestDocHealer(unittest.TestCase):
         self.arch_file.parent.mkdir(parents=True)
         self.arch_file.write_text("# Architecture\nExisting docs.")
         
+        self.registry_file = self.test_root / ".agent" / "FILE_REGISTRY.md"
+
         self.old_cwd = os.getcwd()
         os.chdir(self.test_root)
         
@@ -53,8 +55,9 @@ class TestDocHealer(unittest.TestCase):
         result = healer.heal_docs()
         self.assertIn("Documentation healing complete", result)
         
-        content = self.arch_file.read_text()
-        self.assertIn("## 🆕 Recent Additions", content)
+        # The catalogue stays as it was: rows go to the registry.
+        self.assertEqual(self.arch_file.read_text(), "# Architecture\nExisting docs.")
+        content = self.registry_file.read_text()
         self.assertIn("`new_module.py`", content)
         self.assertIn("This is a test module.", content)
 
@@ -69,8 +72,31 @@ class TestDocHealer(unittest.TestCase):
         
         healer.heal_docs()
         
-        content = self.arch_file.read_text()
+        content = self.registry_file.read_text()
         self.assertIn("Package test provides testing utilities.", content)
+
+    @patch('drift_detector.detect_drift', return_value=["FILE DRIFT: mod.py (not in docs)"])
+    @patch('visualize_deps.generate_mermaid', return_value="graph TD")
+    def test_second_run_adds_no_duplicate(self, mock_mermaid, mock_drift):
+        (self.test_root / "mod.py").write_text('"""First | text."""')
+        healer.heal_docs()
+        healer.heal_docs()
+
+        content = self.registry_file.read_text()
+        self.assertEqual(content.count("`mod.py`"), 1)
+        self.assertIn("First / text.", content)
+
+    @patch('drift_detector.detect_drift', return_value=["FILE DRIFT: app/[id]/my (old) page.tsx (not in docs)"])
+    @patch('visualize_deps.generate_mermaid', return_value="graph TD")
+    def test_brackets_and_spaces_in_path(self, mock_mermaid, mock_drift):
+        page = self.test_root / "app" / "[id]" / "my (old) page.tsx"
+        page.parent.mkdir(parents=True)
+        page.write_text("//\nexport default 1")
+        self.registry_file.write_text("# File Registry\n")
+        healer.heal_docs()
+
+        content = self.registry_file.read_text()
+        self.assertIn("| --- | --- |\n| `app/[id]/my (old) page.tsx` | System module for my (old) page.tsx. |", content)
 
     @patch('drift_detector.detect_drift', return_value=[])
     def test_no_drift(self, mock_drift):

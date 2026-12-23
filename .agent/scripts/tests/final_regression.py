@@ -247,15 +247,18 @@ class FinalRegressionTest(unittest.TestCase):
 
     def test_17_doc_healer(self):
         print("\n[REGRESSION] 17: Doc Healer")
-        test_file = REPO_ROOT / ".agent" / "scripts" / "healer_victim.py"
+        test_file = REPO_ROOT / ".agent" / "scripts" / "healer_probe.py"
+        registry = REPO_ROOT / ".agent" / "FILE_REGISTRY.md"
+        saved = {doc: doc.read_text(encoding="utf-8")
+                 for doc in (registry, REPO_ROOT / ".agent" / "DEPENDENCY_GRAPH.md")}
         test_file.write_text('"""Victim for healing."""\nprint("hi")', encoding="utf-8")
         try:
             import dev.doc_healer; import sys; sys.modules['doc_healer'] = sys.modules['dev.doc_healer']; import dev.doc_healer as doc_healer
             res = doc_healer.heal_docs()
             self.assertTrue("Documentation healing complete" in res or "No file drift detected" in res)
-            arch_content = (REPO_ROOT / ".agent" / "ARCHITECTURE.md").read_text(encoding="utf-8")
-            self.assertIn("healer_victim.py", arch_content)
+            self.assertIn("healer_probe.py", registry.read_text(encoding="utf-8"))
         finally:
+            for doc, text in saved.items(): doc.write_text(text, encoding="utf-8")
             if test_file.exists(): test_file.unlink()
 
     def test_18_war_room(self):

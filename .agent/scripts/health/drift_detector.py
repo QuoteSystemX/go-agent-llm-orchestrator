@@ -51,10 +51,11 @@ def get_git_changes():
 
 def get_documented_files():
     docs = []
-    # Read ARCHITECTURE.md from .agent/
-    arch = REPO_ROOT / ".agent" / "ARCHITECTURE.md"
-    if arch.exists():
-        docs.append(arch.read_text(encoding='utf-8', errors='ignore'))
+    # Read the kit catalogue and the file registry doc_healer.py maintains
+    for name in ("ARCHITECTURE.md", "FILE_REGISTRY.md"):
+        doc = REPO_ROOT / ".agent" / name
+        if doc.exists():
+            docs.append(doc.read_text(encoding='utf-8', errors='ignore'))
     
     # Read wiki
     wiki_dir = REPO_ROOT / "wiki"
@@ -262,7 +263,7 @@ def main():
         print("\n⚠️  WARNING: Found modified files not mentioned in documentation:")
         for d in drifts:
             print(f"  - {d}")
-        print("\nRecommendation: Update ARCHITECTURE.md or Wiki using 'wiki-architect' and 'analyst'.")
+        print("\nRecommendation: describe them in the wiki, or run dev/doc_healer.py to list them in .agent/FILE_REGISTRY.md.")
     else:
         print("✅ Documentation is in sync with recent code changes.")
 

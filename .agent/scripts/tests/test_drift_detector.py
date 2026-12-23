@@ -79,6 +79,12 @@ class TestDriftDetector(unittest.TestCase):
         drifts = drift_detector.detect_drift()
         self.assertEqual(len(drifts), 0)
 
+    @patch('health.drift_detector.get_git_changes', return_value=["src/new_logic.py"])
+    def test_registry_counts_as_documentation(self, mock_changes):
+        self.arch_file.write_text("## Intro")
+        (self.test_root / ".agent" / "FILE_REGISTRY.md").write_text("| `src/new_logic.py` | Logic. |")
+        self.assertEqual(drift_detector.detect_drift(), [])
+
     @patch('health.drift_detector.get_documented_files')
     def test_close_resolved_cards(self, mock_docs):
         # A file that no longer exists → its drift card must be closed.

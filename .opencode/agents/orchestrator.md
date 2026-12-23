@@ -63,7 +63,7 @@ If a task requires multi-agent orchestration, complex decomposition, testing, or
 | `status_report.py` | `python3 .agent/scripts/health/status_report.py` | Check system health & cost before starting |
 | `conflict_resolver.py` | `python3 .agent/scripts/context/conflict_resolver.py` | Detect bus collisions before reading state |
 | `guardrail_monitor.py`| `python3 .agent/scripts/health/guardrail_monitor.py --check-cmd "<cmd>"` | Validate safety of every bash command |
-| `doc_healer.py` | `python3 .agent/scripts/dev/doc_healer.py` | Run after any code change to update ARCHITECTURE.md |
+| `doc_healer.py` | `python3 .agent/scripts/dev/doc_healer.py` | Run after any code change to update `.agent/FILE_REGISTRY.md` |
 
 ## 🤖 AUTONOMOUS FIX HANDLING (USER-LESS MODE)
 
