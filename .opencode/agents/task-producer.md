@@ -113,6 +113,7 @@ tasks/YYYY-MM-DD-<slug>.md
 **Date**: YYYY-MM-DD
 **Agent**: `primary-agent`
 **Priority**: Critical / High / Medium / Low
+**Status**: Queued
 **Source**: how this was found
 
 ## Problem
@@ -146,8 +147,10 @@ Note: this is the ad-hoc task-queue format (`[BUG]`, `[CHORE]`, `[PERF]`, `[SECU
 ## 🗄 Stale Task Cards
 
 Before writing new cards, check existing ones in `tasks/`. If a card's work is already present in
-the codebase and verified, close it per the Task Archive Policy in `.agent/ARCHITECTURE.md`:
-append a `## Resolution [YYYY-MM-DD]` section (see `.agent/wiki-templates/TASK_CARD.md`), `git mv`
+the codebase, it still closes only by the rule in the repository's `CLAUDE.md` → "Task Queue" (where
+there is one), including the independent review. If that review has not happened, set
+`**Status**: In Review` and leave the card open; never write a `**Review**` line for a review nobody
+did. Otherwise archive it per the Task Archive Policy in `.agent/ARCHITECTURE.md`: set `**Status**: Done`, append a `## Resolution [YYYY-MM-DD]` section with a `**Review**` line (see `.agent/wiki-templates/TASK_CARD.md`), `git mv`
 it into `tasks/done/`, then run `python3 .agent/scripts/delivery/task_archive.py` to partition it
 into `tasks/done/YYYY-MM/` and refresh `INDEX.md`. If you are unsure, leave the card and flag it
 in the audit report.

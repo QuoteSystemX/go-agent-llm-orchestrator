@@ -111,7 +111,8 @@ class TestDriftDetector(unittest.TestCase):
         # Closed card carries a Resolution section
         closed = (tasks_dir / "done" / "2026-08-01-fix-doc-drift-gone-deadbeef.md").read_text()
         self.assertIn("## Resolution", closed)
-        self.assertIn("CLOSED", closed)
+        self.assertIn("**Status**: Done", closed.split("## ")[0])
+        self.assertIn("**Review**:", closed)
 
         # Second run: nothing more to close
         actions = drift_detector.close_resolved_cards()

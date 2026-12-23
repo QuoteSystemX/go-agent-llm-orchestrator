@@ -1,6 +1,8 @@
 # [EPIC] [Epic Name]
 
-> Linked PRD: wiki/PRD.md | Sprint: TBD | Status: BACKLOG | Date: YYYY-MM-DD
+**Status**: Queued
+
+> Linked PRD: wiki/PRD.md | Sprint: TBD | Date: YYYY-MM-DD
 
 ---
 

@@ -155,7 +155,7 @@ def discover_broker_url() -> str:
 
 def render_task_card(tag: str, title: str, agent: str, priority: str, problem: str,
                       acceptance_criteria: str, context: str, source: str = "",
-                      date: Optional[str] = None) -> str:
+                      date: Optional[str] = None, status: str = "Queued") -> str:
     """Render an ad-hoc task-queue card from the canonical
     .agent/wiki-templates/TASK_CARD.md template. Not for BMAD-lifecycle cards (STORY/EPIC/...),
     which have their own dedicated templates under wiki-templates/."""
@@ -166,6 +166,26 @@ def render_task_card(tag: str, title: str, agent: str, priority: str, problem: s
     # part of the card itself — strip it before formatting so it never leaks into rendered output.
     template = re.sub(r"<!--.*?-->\n*", "", template_path.read_text(encoding="utf-8"), flags=re.DOTALL)
     return template.format(
-        tag=tag, title=title, date=date, agent=agent, priority=priority,
+        tag=tag, title=title, date=date, agent=agent, priority=priority, status=status,
         source=source, problem=problem, acceptance_criteria=acceptance_criteria, context=context,
     )
+
+
+def set_card_status(text: str, status: str) -> str:
+    """Set `**Status**:` in a task card's header (everything before the first `## `). A card from
+    before the field existed gets the line above its first header field (a field's text may wrap onto
+    the next lines, so "after the last one" could split it), or after the title."""
+    head, separator, rest = re.match(r"(.*?)(^## |\Z)(.*)", text, flags=re.DOTALL | re.MULTILINE).groups()
+    line = f"**Status**: {status}"
+    updated, count = re.subn(r"^\*\*Status(?::\*\*|\*\*:).*$", lambda _: line, head, count=1, flags=re.MULTILINE)
+    if not count:
+        lines = head.split("\n")
+        fields = [i for i, item in enumerate(lines) if re.match(r"\*\*[^*:]+(?::\*\*|\*\*:)", item)]
+        titles = [i for i, item in enumerate(lines) if item.startswith("# ")]
+        if fields:
+            lines.insert(fields[0], line)
+        else:
+            at = titles[0] + 1 if titles else 0
+            lines[at:at] = ["", line]
+        updated = "\n".join(lines)
+    return updated + separator + rest

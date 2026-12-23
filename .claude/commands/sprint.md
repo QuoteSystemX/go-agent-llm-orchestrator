@@ -51,7 +51,7 @@ PROCESS:
    - Selected Tasks table (task filename | title | tag | priority)
    - Capacity
    - Definition of Done checklist
-8. Mark each selected task card header with [WIP] prefix.
+8. Set `**Status**: In Progress` in each selected task card's header.
 9. Report: "[Sprint NN planned — N stories selected. Jules picks up [STORY] cards automatically.]"
 ```
 

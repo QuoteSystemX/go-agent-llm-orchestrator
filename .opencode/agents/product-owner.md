@@ -100,7 +100,7 @@ Before each sprint:
 - [ ] Tests written and passing (unit + integration).
 - [ ] No new lint errors.
 - [ ] Feature tested in staging environment.
-- [ ] Task card deleted from `tasks/`.
+- [ ] Task card closed per the repository's closing rule and moved to `tasks/done/` (never deleted).
 - [ ] PR title follows Conventional Commits format.
 
 ---

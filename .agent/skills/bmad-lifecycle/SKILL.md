@@ -61,6 +61,8 @@ All `[STORY]` task cards MUST use this exact format — identical to `[FEAT]` ca
 
 # [STORY] Story Title
 
+**Status**: Queued
+
 ## Context
 Epic: [epic name]. PRD Section: [N]. Persona: [user persona name].
 [Background: why this story is needed now.]

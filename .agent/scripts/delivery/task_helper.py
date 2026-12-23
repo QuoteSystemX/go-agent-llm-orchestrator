@@ -68,7 +68,7 @@ def create_task(task_type, title, epic=None):
         except FileNotFoundError:
             # TASK_CARD.md itself missing (e.g. not yet synced to this repo) — degrade to a
             # minimal stub instead of crashing, same safety net the old STORY.md fallback gave.
-            content = f"# [{task_type.upper()}] {title}\n\n## Context\n\n## Impact\n\n## Acceptance Criteria\n"
+            content = f"# [{task_type.upper()}] {title}\n\n**Status**: Queued\n\n## Context\n\n## Impact\n\n## Acceptance Criteria\n"
 
     task_path.write_text(content, encoding='utf-8')
     print(f"✅ Created task: {task_path.relative_to(REPO_ROOT)}")

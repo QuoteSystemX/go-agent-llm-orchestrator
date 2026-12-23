@@ -3,6 +3,8 @@
 
 # [STORY] Story Title
 
+**Status**: Queued
+
 ## Context
 
 Epic: [epic name]. PRD Section: [N]. Persona: [user persona name].

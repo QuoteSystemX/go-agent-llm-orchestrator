@@ -22,6 +22,8 @@ import json
 import re
 from datetime import datetime, timezone
 
+from lib.common import set_card_status
+
 REPO_ROOT = Path(__file__).parent.parent.parent.parent
 
 def get_git_changes():
@@ -215,12 +217,12 @@ def close_resolved_cards(dry_run: bool = False) -> list[str]:
         destination = done_dir / card.name
         resolution = (
             "\n## Resolution [%s]\n"
-            "**Status**: CLOSED\n"
-            "**Closed by**: drift_detector.py auto-close (drift no longer present)\n\n"
+            "**Closed by**: drift_detector.py auto-close (drift no longer present)\n"
+            "**Review**: automatic re-check by drift_detector.py; no code was changed by this card\n\n"
             "The files referenced by this card are now documented (or no longer exist), "
             "so the drift is resolved.\n"
         ) % today
-        destination.write_text(text.rstrip() + "\n" + resolution, encoding="utf-8")
+        destination.write_text(set_card_status(text, "Done").rstrip() + "\n" + resolution, encoding="utf-8")
         card.unlink()
         actions.append(f"CLOSED: {card.name}")
 

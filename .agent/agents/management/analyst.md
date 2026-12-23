@@ -167,7 +167,7 @@ ELSE                             → Report status of current phase
 4. Propose sprint selection: MUST-priority stories first, then SHOULD.
 5. Write sprint board to `wiki/sprints/sprint-NN.md` (increment NN from last existing sprint file).
    - Sections: Sprint Goal, Selected Tasks (table with task filenames), Capacity, Definition of Done.
-6. Mark selected task cards with `[WIP]` prefix in their title header.
+6. Set `**Status**: In Progress` in the header of each selected task card.
 7. Report: `[Sprint NN planned — N stories selected. Jules will pick up tasks automatically.]`
 
 ---
