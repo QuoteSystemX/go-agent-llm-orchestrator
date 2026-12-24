@@ -83,6 +83,18 @@ class TestArbitrator(unittest.TestCase):
         self.assertAlmostEqual(v["confidence"], 0.9, places=2)
         self.assertEqual(v["plan_ref"], "test-plan")
 
+    def test_an_example_does_not_replace_the_real_answer(self):
+        rejected = '{"status": "rejected", "confidence": 0.9, "summary": "Fix ${X}"}'
+        text = rejected + ' An approval: {"status": "approved", "confidence": 1}'
+        self.assertEqual(arbitrator._parse_verdict(text, "p")["status"], "rejected")
+
+        verdict = arbitrator._parse_verdict('{"status": "approved", "confidence": 1, "conditions": null, "risk_areas": "x"}', "p")
+        self.assertEqual((verdict["conditions"], verdict["risk_areas"]), ([], ["x"]))
+
+        text = 'In {main}: {"critiques": [{"id": "C-1"}]}. If none: {"critiques": []}'
+        self.assertEqual(arbitrator._longest(text, "critiques"), {"critiques": [{"id": "C-1"}]})
+        self.assertEqual(arbitrator._longest('{"resolutions": []}', "resolutions"), {"resolutions": []})
+
     def test_parse_verdict_fallback(self):
         """Verify _parse_verdict returns a fallback dict on malformed input."""
         v = arbitrator._parse_verdict("no json here", "fallback-plan")

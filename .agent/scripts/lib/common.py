@@ -14,6 +14,65 @@ def get_timestamp() -> str:
     """Returns a unified ISO timestamp."""
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
+def _without_thinking(text: str) -> str:
+    # Only at the start: elsewhere the tag can be a part of the answer.
+    return re.sub(r"\A\s*<think>.*?(</think>|\Z)", "", text, flags=re.DOTALL)
+
+
+def find_json_objects(text: str, *keys: str) -> list[dict]:
+    """All JSON objects with all `keys` in a model's answer, whatever text or braces stand around them.
+
+    Objects inside other objects count only when no outer one has the keys. An answer can also hold
+    an example beside the real object, so a caller must not trust the position: take the most cautious.
+    """
+    text = _without_thinking(text)
+    decoder = json.JSONDecoder()
+    outer = []
+    start = text.find("{")
+    while start != -1:
+        end = start + 1
+        try:
+            value, end = decoder.raw_decode(text, start)
+            outer.append(value)
+        except (json.JSONDecodeError, RecursionError):
+            pass  # Not JSON: a brace of the prose or of a code example.
+        start = text.find("{", end)
+
+    level = outer
+    while level:
+        found = [v for v in level if isinstance(v, dict) and all(key in v for key in keys)]
+        if found:
+            return found
+        level = [
+            child
+            for v in level
+            if isinstance(v, (dict, list))
+            for child in (v.values() if isinstance(v, dict) else v)
+        ]
+    return []
+
+
+def find_verdict(text: str) -> Optional[dict]:
+    """The arbitrator's verdict, with its texts and lists as such; of several different ones the most cautious.
+
+    None also for an approval beside another status that could not be read as a verdict: the approval
+    can be an example, and the other one the real, broken answer.
+    """
+    caution = {"approved": 0, "rejected": 2}
+    verdicts = find_json_objects(text, "status", "confidence")
+    verdict = max(verdicts, key=lambda v: caution.get(str(v["status"]).lower(), 1), default=None)
+    if verdict and str(verdict["status"]).lower() == "approved":
+        statuses = re.findall(r"""["']status["']\s*:\s*["']([^"']*)""", _without_thinking(text), re.IGNORECASE)
+        if any(status.lower() != "approved" for status in statuses):
+            return None
+    if verdict:
+        verdict["summary"] = str(verdict.get("summary") or "")
+        for key in ("conditions", "risk_areas"):
+            value = verdict.get(key) or []
+            verdict[key] = value if isinstance(value, list) else [str(value)]
+    return verdict
+
+
 def load_json_safe(path: Path) -> Any:
     """Load JSON file with unified error handling and encoding."""
     if not path.exists():

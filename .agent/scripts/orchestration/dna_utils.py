@@ -24,6 +24,11 @@ logger = logging.getLogger("dna_utils")
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DNA_PATH = REPO_ROOT / ".agent" / "bus" / "user_dna.json"
 
+SCRIPTS_DIR = str(REPO_ROOT / ".agent" / "scripts")
+if SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, SCRIPTS_DIR)
+from lib.common import find_json_objects
+
 # ── Import schemas with fallback ──
 try:
     from orchestration.sages_schemas import DNAProfile, VetoItem, VetoConfig
@@ -151,8 +156,9 @@ def check_veto(advocate_response: str, dna: DNAProfile) -> VetoItem:
         VetoItem with parsed/validated veto result.
     """
     try:
-        cleaned = _strip_code_fences(advocate_response)
-        data = json.loads(cleaned)
+        found = find_json_objects(advocate_response, "veto", "alignment_score")
+        # Of several answers one with a veto counts: a lost veto is worse than a doubtful one.
+        data = max(found, key=lambda v: bool(v["veto"])) if found else json.loads(_strip_code_fences(advocate_response))
         veto = VetoItem.from_dict(data)
         veto.validate()
         return veto

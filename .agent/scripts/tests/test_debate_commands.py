@@ -31,3 +31,18 @@ def test_command_starts_an_existing_script(name):
     shell = shell.replace(f"python3 {script}", f"{sys.executable} -c 'import sys; print(sys.argv[1:])'")
     out = subprocess.run(["bash", "-c", shell], capture_output=True, text=True, check=True).stdout
     assert repr(value) in out
+
+    # On Windows the text goes through the standard input of WSL.
+    block = re.search(r"```powershell\n(.*?)```", text, re.S).group(1)
+    # Single quotes: PowerShell must not expand $ in the role and the candidates.
+    line = re.fullmatch(r"@'\n<the [a-z]+>\n'@ \| wsl\.exe -e bash -lc '(.*)'\n", block).group(1)
+    assert '"' not in line  # PowerShell 5.1 loses them on the way to a program.
+    assert "'" not in line.replace("''", "")
+    line = re.sub(r"<[a-z0-9 ]+>", "$(x) y", line.replace("''", "'").replace("<id>", "x").replace("<session id>", "x"))
+    line = line.replace(f"python3 {script}", f"{sys.executable} -c 'import sys; print(sys.argv[1:])'")
+    out = subprocess.run(
+        ["bash", "-c", line], input=f"{value}\r\nline 2\r\n", capture_output=True, text=True, check=True
+    ).stdout
+    assert repr(f"{value}\nline 2") in out
+    if name == "agent-arena":
+        assert "['x', '$(x) y'," in out and "'$(x) y,$(x) y']" in out

@@ -7,6 +7,7 @@ via the @.agent/SESSION_CONTEXT.md reference in CLAUDE.md.
 """
 
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -27,6 +28,7 @@ BUS_DIR = REPO_ROOT / ".agent" / "bus"
 RULES_DIR = REPO_ROOT / ".agent" / "rules"
 OUTPUT_PATH = REPO_ROOT / ".agent" / "SESSION_CONTEXT.md"
 MAX_DIFF_LINES = 30
+BROKER_LOG = Path("/tmp/mcp-broker.log")  # written by mcp-llm-broker.sh
 
 
 def _run(cmd: list[str], timeout: int = 5) -> str:
@@ -144,6 +146,12 @@ def search_codebase(query: str) -> dict[str, list[str]]:
     return results
 
 
+def empty_broker_log() -> None:
+    with suppress("empty the broker log", level=logging.DEBUG):
+        if BROKER_LOG.exists():
+            os.truncate(BROKER_LOG, 0)
+
+
 def main() -> None:
     if len(sys.argv) > 1:
         query = " ".join(sys.argv[1:])
@@ -154,6 +162,8 @@ def main() -> None:
     # The test expects SystemExit if no args are provided
     if any(m in sys.modules for m in ["unittest", "pytest"]):
         sys.exit(1)
+
+    empty_broker_log()
 
     ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 

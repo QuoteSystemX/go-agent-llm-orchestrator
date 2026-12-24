@@ -130,6 +130,12 @@ class TestSyncAgents(unittest.TestCase):
         self.assertEqual(self._claude_model_line("model: bogus\n"), "model: sonnet")
         self.assertEqual(self._claude_model_line("model: L4\n", is_workflow=True), "model: sonnet")
 
+    def test_debate_workflow_agents_get_powershell(self):
+        workflows = Path(__file__).resolve().parents[2] / "workflows"
+        for name, expected in (("hidden-war-room", True), ("debug", False)):
+            text = sync_agents.build_agent_file(workflows / f"{name}.md", "claude", is_workflow=True)
+            self.assertEqual("PowerShell" in text.split("---")[1], expected)
+
     def test_claude_settings_set_no_default_agent(self):
         self.assertNotIn("agent", json.loads(sync_agents.build_claude_settings()))
 

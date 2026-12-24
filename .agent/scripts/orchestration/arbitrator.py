@@ -13,7 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS_DIR = REPO_ROOT / ".agent" / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from lib.common import print_json
+from lib.common import find_json_objects, find_verdict, print_json
 from lib.llm_client import query_llm_safe
 from context.debate_events import DebateRun
 from orchestration.dna_utils import load_dna, build_dna_context, build_dna_block, apply_dna_to_confidence
@@ -123,6 +123,12 @@ def _extract_json_block(text: str) -> str:
                     return text[start:i+1]
         escaped = False
     return text
+
+
+def _longest(text: str, key: str) -> dict:
+    """The object with the longest list under `key`: an empty example must not hide the real critiques."""
+    found = [v for v in find_json_objects(text, key) if isinstance(v[key], list)]
+    return max(found, key=lambda v: len(v[key])) if found else json.loads(_extract_json_block(text))
 
 
 def _check_syntax_offline() -> tuple[bool, list[str]]:
@@ -275,7 +281,7 @@ def _debate(plan_id: str, plan_text: str, debate: DebateRun) -> dict:
 
     # Safely parse Challenger output
     try:
-        crit_list = CritiqueList.from_dict(json.loads(_extract_json_block(resp_chal)))
+        crit_list = CritiqueList.from_dict(_longest(resp_chal, "critiques"))
         print(f"  Successfully parsed {len(crit_list.critiques)} critiques")
     except Exception as e:
         logger.warning("Failed to parse Challenger JSON, falling back to dummy list: %s", e)
@@ -318,7 +324,7 @@ def _debate(plan_id: str, plan_text: str, debate: DebateRun) -> dict:
 
     # Safely parse Proposer output
     try:
-        verd_list = VerdictList.from_dict(json.loads(_extract_json_block(resp_prop)))
+        verd_list = VerdictList.from_dict(_longest(resp_prop, "resolutions"))
         print(f"  Successfully parsed {len(verd_list.resolutions)} resolutions")
     except Exception as e:
         logger.warning("Failed to parse Proposer JSON, falling back to dummy list: %s", e)
@@ -410,10 +416,9 @@ def _load_plan(plan_id: str) -> str:
 
 
 def _parse_verdict(text: str, plan_id: str) -> dict:
-    json_str = _extract_json_block(text)
     try:
-        v = json.loads(json_str)
-        if "status" in v and "confidence" in v:
+        v = find_verdict(text)
+        if v:
             v["confidence"] = max(0.0, min(1.0, float(v["confidence"])))
             v["plan_ref"] = plan_id
             return v

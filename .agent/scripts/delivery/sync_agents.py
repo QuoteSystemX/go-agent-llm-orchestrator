@@ -69,7 +69,7 @@ CLAUDE_DEFAULT_MODEL = "sonnet"
 CLAUDE_MODEL_ALIASES = {"sonnet", "opus", "haiku", "fable", "inherit"}
 
 CLAUDE_BUILTIN_TOOLS = frozenset({
-    "Read", "Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "Grep", "Glob",
+    "Read", "Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "PowerShell", "Grep", "Glob",
     "Agent", "Task", "WebFetch", "WebSearch", "TodoWrite", "Skill",
 })
 
@@ -158,11 +158,11 @@ COMMAND_META: dict[str, dict] = {
         "argument-hint": "",
         "allowed-tools": "Read, Grep, Glob, Bash, Write, Edit",
     },
-    "council-of-sages": {"argument-hint": "<plan or path to it>", "allowed-tools": "Read, Bash"},
-    "agent-arena": {"argument-hint": "<question and the candidates>", "allowed-tools": "Read, Bash"},
-    "true-arena": {"argument-hint": "<question>", "allowed-tools": "Read, Bash"},
-    "hidden-war-room": {"argument-hint": "<question>", "allowed-tools": "Read, Bash"},
-    "squad": {"argument-hint": "<task>", "allowed-tools": "Read, Bash"},
+    "council-of-sages": {"argument-hint": "<plan or path to it>", "allowed-tools": "Read, Bash, PowerShell"},
+    "agent-arena": {"argument-hint": "<question and the candidates>", "allowed-tools": "Read, Bash, PowerShell"},
+    "true-arena": {"argument-hint": "<question>", "allowed-tools": "Read, Bash, PowerShell"},
+    "hidden-war-room": {"argument-hint": "<question>", "allowed-tools": "Read, Bash, PowerShell"},
+    "squad": {"argument-hint": "<task>", "allowed-tools": "Read, Bash, PowerShell"},
 }
 
 # Skills injected by the sync script into agent files (in addition to frontmatter skills).
@@ -375,6 +375,8 @@ def build_agent_file(src_path: Path, target: str, is_workflow: bool = False) -> 
     # Target specific logic
     if target == "claude":
         tools = fm.get("tools") or AGENT_DEFAULT_TOOLS.get(agent_name) or WORKFLOW_DEFAULT_TOOLS
+        if is_workflow and "PowerShell" in COMMAND_META.get(agent_name, {}).get("allowed-tools", ""):
+            tools += ", PowerShell"
         # Bare MCP names (e.g. `logs_tail`) never match Claude Code's `mcp__<server>__<tool>` ids,
         # so a list containing any non-built-in name is omitted: inheriting all tools is the only
         # way such an agent gets its MCP tools. `Bash(git *)` specifiers and `mcp__*` ids are valid.
@@ -1128,11 +1130,8 @@ def build_claude_settings() -> str:
                     "hooks": [
                         {
                             "type": "command",
-                            "command": "python3 .agent/scripts/context/context_autofill.py 2>/dev/null || true"
-                        },
-                        {
-                            "type": "command",
-                            "command": "truncate -s0 /tmp/mcp-broker.log 2>/dev/null || true"
+                            # Valid in PowerShell too: Claude Code uses it on Windows without Git Bash.
+                            "command": "python3 .agent/scripts/context/context_autofill.py; exit 0"
                         },
                     ]
                 }

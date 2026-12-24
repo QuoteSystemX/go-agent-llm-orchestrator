@@ -12,7 +12,8 @@ Starts `.agent/scripts/orchestration/hidden_war_room.py`, the same script that r
 
 1. The question is the text above. If it is empty, ask for it.
 2. Run it from the repository root with the Bash tool and `run_in_background: true`; it takes from one to several
-   minutes. Keep the quoted heredoc, so that the shell does not read the user's text as code:
+   minutes. **On Windows skip this block and use the PowerShell one below it.** Keep the quoted heredoc, so that the shell
+   does not read the user's text as code:
 
 ```bash
 TOPIC=$(cat <<'END_OF_TOPIC'
@@ -20,6 +21,16 @@ TOPIC=$(cat <<'END_OF_TOPIC'
 END_OF_TOPIC
 )
 python3 .agent/scripts/orchestration/hidden_war_room.py "$TOPIC"
+```
+
+On Windows start with this, using the PowerShell tool and `run_in_background: true`: Python and the broker are in WSL, and
+`python` in Windows may be only a stub. If WSL is missing, say so and stop. The closing `'@` must start its line; if a line
+of the text starts with a quote and `@`, put a space before it, or the rest would run as code.
+
+```powershell
+@'
+<the question>
+'@ | wsl.exe -e bash -lc 'sed -z ''s/\r//g;s/\s*$//'' | xargs -0 -I{} python3 .agent/scripts/orchestration/hidden_war_room.py {}'
 ```
 
 ## After the Start

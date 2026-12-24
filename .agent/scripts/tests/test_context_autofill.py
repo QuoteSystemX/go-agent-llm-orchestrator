@@ -2,6 +2,7 @@
 import unittest
 import sys
 import os
+import tempfile
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
@@ -44,6 +45,16 @@ class TestContextAutofill(unittest.TestCase):
         with self.assertRaises(SystemExit):
             with patch('sys.stdout', new=MagicMock()):
                 autofill.main()
+
+    def test_broker_log_is_emptied(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "broker.log"
+            with patch.object(autofill, "BROKER_LOG", log):
+                autofill.empty_broker_log()
+                self.assertFalse(log.exists())
+                log.write_text("old")
+                autofill.empty_broker_log()
+            self.assertEqual(log.read_text(), "")
 
 if __name__ == "__main__":
     unittest.main()

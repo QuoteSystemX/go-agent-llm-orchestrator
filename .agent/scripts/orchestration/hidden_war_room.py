@@ -15,8 +15,7 @@ SCRIPTS_DIR = REPO_ROOT / ".agent" / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from lib.suppress import suppress
-from lib.common import print_json
+from lib.common import find_verdict, print_json
 from lib.llm_client import query_llm_safe
 from context.debate_events import DebateRun
 from orchestration.dna_utils import load_dna, build_dna_block, check_veto, build_dna_context
@@ -205,14 +204,9 @@ def _push_verdict(topic: str, verdict: dict, dna, resp_opt: str, resp_ske: str, 
 
 def _parse_verdict(text: str, topic: str) -> dict:
     """Extract structured verdict from Arbitrator response."""
-    # Try to find JSON block
-    import re
-    match = re.search(r"\{[^{}]*\}", text, re.DOTALL)
-    if match:
-        with suppress("hidden_war_room.parse_verdict", level=logging.ERROR):
-            v = json.loads(match.group(0))
-            if all(k in v for k in ("status", "confidence")):
-                return v
+    verdict = find_verdict(text)
+    if verdict:
+        return verdict
 
     # Fallback: generic verdict
     return {
