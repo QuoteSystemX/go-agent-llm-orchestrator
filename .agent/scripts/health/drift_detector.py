@@ -219,7 +219,8 @@ def close_resolved_cards(dry_run: bool = False) -> list[str]:
         resolution = (
             "\n## Resolution [%s]\n"
             "**Closed by**: drift_detector.py auto-close (drift no longer present)\n"
-            "**Review**: automatic re-check by drift_detector.py; no code was changed by this card\n\n"
+            "**Review**: automatic re-check by drift_detector.py; no code was changed by this card\n"
+            "**Architecture**: not affected: the card is about missing documentation\n\n"
             "The files referenced by this card are now documented (or no longer exist), "
             "so the drift is resolved.\n"
         ) % today

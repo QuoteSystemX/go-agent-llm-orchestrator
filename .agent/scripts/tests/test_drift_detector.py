@@ -119,6 +119,7 @@ class TestDriftDetector(unittest.TestCase):
         self.assertIn("## Resolution", closed)
         self.assertIn("**Status**: Done", closed.split("## ")[0])
         self.assertIn("**Review**:", closed)
+        self.assertIn("**Architecture**:", closed)
 
         # Second run: nothing more to close
         actions = drift_detector.close_resolved_cards()

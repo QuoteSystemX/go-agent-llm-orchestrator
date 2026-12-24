@@ -38,6 +38,7 @@ closed, before it moves into tasks/done/. Set the header to `**Status**: Done` a
   ## Resolution [YYYY-MM-DD]
   **Closed by**: <agent name, or the mechanism that closed it>
   **Review**: <who reviewed independently of the author, what was found, how it was settled>
+  **Architecture**: <architecture file.md>: <what changed>   (or) not affected: <why>
 
   Free-text: what shipped / was found, what was verified, what was deliberately deferred.
 -->

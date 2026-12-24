@@ -10,6 +10,7 @@ of truth for it across QuoteSystemX repos, including RecipientOFQuotes (trading 
 model-ML (RL library), RecipientOFQuotes-Worker (background optimisation) and RecipientOFQuotes-Gorgonia (forecasting).
 
 **A merge to `main` changes other repos** (see "Distribution"). Kit: `.agent/`; docs: `wiki/`; cards: `tasks/`.
+How the system is built and what it can do: `docs/architecture.md`. Read it before researching the code again.
 
 ## 📥 Task Queue
 
@@ -27,9 +28,12 @@ in `tasks/deferred/`), `Done` (card in `tasks/done/`); a note may follow the val
 2. **Independent review.** A fresh pass, not the context that wrote the code, re-checks the work. Fix clear findings at
    once. A real choice goes to the owner: ask, or in an unattended run take the narrowest fix and write the question
    into the card.
-3. **Wiki.** The page for the area describes what the card shipped, in the same PR.
-4. **Close.** Set `**Status**: Done`, append `## Resolution [YYYY-MM-DD]` with `**Closed by**` and `**Review**` (who
-   reviewed, what was found, how it was settled), `git mv` the card to `tasks/done/` and run
+3. **Wiki and architecture.** The page for the area describes what the card shipped, in the same PR. If the card adds,
+   changes or removes a component, data flow, storage, external dependency or noticeable capability, `docs/architecture.md`
+   changes too: the text or diagram it makes wrong, and the row in "Capabilities". The reviewer checks this.
+4. **Close.** Set `**Status**: Done`, append `## Resolution [YYYY-MM-DD]` with `**Closed by**`, `**Review**` (who
+   reviewed, what was found, how it was settled) and `**Architecture**` (`docs/architecture.md: <what changed>` or
+   `not affected: <why>`), `git mv` the card to `tasks/done/` and run
    `python3 .agent/scripts/delivery/task_archive.py`. Never delete a card. Opening a PR alone does not close it.
 
 The "Task cards" workflow checks the cards of every PR (`.agent/scripts/dev/validate_task.py --changed`). It cannot tell

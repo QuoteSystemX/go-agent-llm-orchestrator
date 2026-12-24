@@ -21,6 +21,7 @@ TEMPLATES = SCRIPTS_DIR.parent / "wiki-templates"
 OPEN = "tasks/2026-12-23-foo.md"
 DONE = "tasks/done/2026-12/2026-12-23-foo.md"
 RESOLUTION = "\n## Resolution [2026-12-23]\n**Closed by**: go-specialist\n**Review**: red-team, no findings\n"
+RESOLUTION += "**Architecture**: not affected: only tests\n"
 
 
 def card(status="Queued", **overrides):
@@ -144,6 +145,19 @@ class TestCheckCard(unittest.TestCase):
         line = "**Review**: red-team, no findings"
         for hidden in (f"```\n{line}\n```", f"<!-- {line} -->", "**Review**:\n**Closed by**: x"):
             self.assertProblem("without an independent review", DONE, card("Done") + RESOLUTION.replace(line, hidden))
+
+    def test_closed_card_says_what_happened_to_the_architecture_file(self):
+        line = "**Architecture**: not affected: only tests"
+        for good in ("**Architecture**: docs/architecture.md: new row", "**Architecture:** `docs/architecture.md`, new row",
+                     "**Architecture**: `not affected: only tests`",
+                     "- **Architecture**: \u043d\u0435 \u0437\u0430\u0442\u0440\u043e\u043d\u0443\u0442\u0430: \u0442\u043e\u043b\u044c\u043a\u043e \u0442\u0435\u0441\u0442\u044b"):
+            self.assertEqual(messages(DONE, card("Done") + RESOLUTION.replace(line, good)), [], good)
+        for bad in ("", "**Architecture**:", "**Architecture**: not affected", "**Architecture**: yes",
+                    "**Architecture**: docs/architecture.md", "**Architecture**: not affected: <why>",
+                    "**Architecture**: not affected: TODO", "**Architecture**: _not affected: n/a_",
+                    "**Architecture**: docs/architecture.md: n/a",
+                    "**Architecture**: <architecture file.md>: <what changed>", "**Architecture**:\n**Closed by**: a.md x"):
+            self.assertProblem("without the architecture line", DONE, card("Done") + RESOLUTION.replace(line, bad))
 
     def test_template_placeholders_are_not_values(self):
         self.assertProblem("unknown status", OPEN, card("Queued / In Progress / Done"))

@@ -19,7 +19,8 @@ queue that predates these rules does not turn every pull request red.
   - A deleted card is a warning: cards are closed or pruned by a person's decision, not dropped.
 
 What a check cannot see: whether the review in `**Review**` really happened or was any good. It
-only guarantees that the claim is written down where a person can question it.
+only guarantees that the claim is written down where a person can question it. The same goes for
+`**Architecture**`: which architecture file was updated, or why the card does not affect it.
 
 Standard library only: CI runs this without installing anything.
 
@@ -69,10 +70,14 @@ FIELD_SPLIT_RE = re.compile(r"\s+\|\s+(?=(?:[^\w\s*|]+\s+)?\*\*[^*]+)")
 FIELD_RE = re.compile(r"^(?:[^\w\s*>#`\-]+\s+)?\*\*([^*:]+)(?:(?::\*\*|\*\*:)[ \t]*(.*)|:[ \t]+([^*]+)\*\*.*)$")
 # In a Resolution the line may be a bullet and may name a round: `- **Review** (round 2): ...`
 REVIEW_RE = re.compile(r"^\s*(?:[-*]\s+)?\*\*Review(?:\s*\([^)]*\))?(?::\*\*|\*\*(?:\s*\([^)]*\))?:)[ \t]*(.*)$")
+# `**Architecture**: docs/architecture.md: new row` or `**Architecture**: not affected: only tests`
+ARCHITECTURE_RE = re.compile(
+    r"^\s*(?:[-*]\s+)?\*\*Architecture(?::\*\*|\*\*:)[ \t`*_]*"
+    r"(?:[^<\n]*\w\.md\b|not affected\b|не затронута\b)[^\w<\n]+(\w.*)", re.IGNORECASE | re.MULTILINE)
 COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 CHECKBOX_RE = re.compile(r"^\s*[-*]\s+\[[ xX]\]\s+\S", re.MULTILINE)
 UNCHECKED_RE = re.compile(r"^\s*[-*]\s+\[ \]\s", re.MULTILINE)
-# A value that says there was no review. Bare "no"/"none"/"нет" only counts when nothing follows:
+# A value that says there was no review (or no reason after `**Architecture**`). Bare "no"/"none"/"нет" only counts when nothing follows:
 # "No blocking findings, red-team" is an honest review line.
 NO_REVIEW_RE = re.compile(
     r"^(?:[\W_]*$|[<{]|(?:none|no|нет|отсутствует|n/a)\W*$"
@@ -199,10 +204,15 @@ def check_resolution(card: Card) -> list:
     resolutions = [body for name, body in card.sections if name.lower().startswith("resolution")]
     if not any(body.strip() for body in resolutions):
         return [Problem("resolution", "closed without a filled `## Resolution [YYYY-MM-DD]` section", True)]
+    problems = []
     if not any(map(names_a_review, resolutions)):
-        return [Problem("review", "closed without an independent review: `## Resolution` needs "
-                        "`**Review**: <who reviewed, what was found>`", True)]
-    return []
+        problems.append(Problem("review", "closed without an independent review: `## Resolution` needs "
+                                "`**Review**: <who reviewed, what was found>`", True))
+    reasons = [text.rstrip("`*_ ") for body in resolutions for text in ARCHITECTURE_RE.findall(body)]
+    if all(map(NO_REVIEW_RE.match, reasons)):
+        problems.append(Problem("architecture", "closed without the architecture line: `## Resolution` needs "
+                                "`**Architecture**: <file.md>: <what changed>` or `not affected: <why>`", True))
+    return problems
 
 
 def check_card(path: str, text: str) -> list:
