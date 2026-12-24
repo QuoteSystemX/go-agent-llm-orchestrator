@@ -67,6 +67,7 @@
 | `.agent/mcp-server-agent-kit/db_hooks.go` | System module for db_hooks.go. |
 | `.agent/mcp-server-agent-kit/handlers_hooks.go` | System module for handlers_hooks.go. |
 | `.agent/mcp-server-agent-kit/handlers_bmad.go` | System module for handlers_bmad.go. |
+| `.agent/scripts/delivery/stale_branches.py` | Deletes old branches whose pull request is closed; reads dates by `git fetch`, about one API request per run. |
 | `.agent/scripts/delivery/auto_preview.py` | Auto Preview - Antigravity Kit |
 | `.agent/mcp-server-agent-kit/handlers_jobs.go` | System module for handlers_jobs.go. |
 | `.agent/mcp-server-agent-kit/handlers_gov.go` | System module for handlers_gov.go. |
