@@ -32,11 +32,13 @@ DATA_DIR = REPO_ROOT / ".agent" / "data"
 DASHBOARD_PATH = REPO_ROOT / ".agent" / "dashboard.html"
 HISTORY_PATH = DATA_DIR / "metrics_history.jsonl"
 WATCHDOG_PATH = REPO_ROOT / ".agent" / "config" / "watchdog_rules.json"
-ORCHESTRATOR_SOCKET_PATH = REPO_ROOT / ".agent" / "bus" / "orchestrator.sock"
-
 # Import existing WSL detection logic from the project
 if str(SCRIPT_DIR.parent) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR.parent))
+
+from lib.daemon_socket import daemon_socket_path
+
+ORCHESTRATOR_SOCKET_PATH = daemon_socket_path(REPO_ROOT)
 
 try:
     from lib.common import _is_wsl as is_wsl

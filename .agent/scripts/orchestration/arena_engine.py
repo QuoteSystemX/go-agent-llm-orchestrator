@@ -17,6 +17,7 @@ import logging
 from lib.common import load_json_safe
 from lib.llm_client import query_llm
 from lib.suppress import suppress
+from context.debate_events import DebateRun
 
 ARENA_REPORTS_DIR = REPO_ROOT / ".agent" / "reports" / "arena"
 TIER_ORDER = ["L1", "L2", "L3", "L4"]
@@ -139,6 +140,20 @@ def run_duel(prompt: str, models=None):
         models, _ = get_dynamic_duelists(prompt)
     judge_model = _pick_judge(models)
 
+    # Each turn is also recorded on the bus while it runs (context/debate_events.py)
+    with DebateRun("true-arena", prompt, [*models, f"judge: {judge_model}"]) as debate:
+        _duel(prompt, models, judge_model, debate)
+
+
+def _answered_by(requested: str, stats: dict) -> str:
+    """Name the model that answered, when it is not the one that was asked."""
+    actual = stats.get("model") or requested
+    if actual == requested:
+        return requested
+    return "%s via %s, in place of %s" % (actual, stats.get("provider", "broker"), requested)
+
+
+def _duel(prompt: str, models: list, judge_model: str, debate: DebateRun) -> None:
     ARENA_REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     print("\n=== Starting True Arena Duel ===")
     print("  Prompt: %s..." % prompt[:120])
@@ -146,8 +161,10 @@ def run_duel(prompt: str, models=None):
     responses = []
     for model in models:
         print("  Model: %s... " % model, end="", flush=True)
-        response, stats = query_llm(prompt, model)
-        responses.append({"model": model, "response": response, "stats": stats})
+        with debate.turn(model) as turn:
+            response, stats = query_llm(prompt, model)
+            turn.answer(response, "error" if "error" in stats else stats.get("provider", "broker"), {"model": model, **stats})
+        responses.append({"model": _answered_by(model, stats), "response": response, "stats": stats})
         t = stats.get("elapsed_seconds", 0)
         tps = stats.get("tps", 0)
         print(" %.1fs (%.0f tps)" % (t, tps))
@@ -166,10 +183,13 @@ def run_duel(prompt: str, models=None):
     for i, r in enumerate(responses):
         judge_prompt += "\n--- RESPONSE %d (Model: %s) ---\n%s\n" % (i + 1, r["model"], r["response"])
 
-    final_answer, judge_stats = query_llm(judge_prompt, judge_model)
+    with debate.turn(f"judge: {judge_model}", 2) as turn:
+        final_answer, judge_stats = query_llm(judge_prompt, judge_model)
+        turn.answer(final_answer, "error" if "error" in judge_stats else judge_stats.get("provider", "broker"), {"model": judge_model, **judge_stats})
     print(" %.1fs" % judge_stats.get("elapsed_seconds", 0))
 
-    report_path = _save_report(prompt, models, responses, final_answer, judge_model)
+    report_path = _save_report(prompt, models, responses, final_answer, _answered_by(judge_model, judge_stats))
+    debate.finish("synthesis", final_answer, report=str(report_path))
     print("\n%s" % ("=" * 40))
     print("Duel Complete! Report: %s" % report_path)
     print("%s" % ("=" * 40))

@@ -86,7 +86,7 @@ and by hand. It pushes directly to every repo in `.github/distribution.yml`:
   a target marked `own_knowledge: true` in `distribution.yml` keeps its own copy. Not synced: `KNOWLEDGE_MAP.md`,
   `rules/LESSONS_LEARNED.md`, local state and build output (the workflow's `--exclude` list). This file is `.agent/rules/CLAUDE.md`, so a copy of it goes out too;
   the targets' own root `CLAUDE.md` stays theirs.
-- Generated `.claude/{agents,commands}` and `.opencode/agents`, and the hand-written `.claude/workflows/*.js`, also with `--delete`.
+- Generated `.claude/{agents,commands}` and `.opencode/agents`, and the hand-written `.claude/workflows/*.js` (none now), also with `--delete`.
 - `.claude/settings.json` stays the target's own; the sync only removes `"agent": "orchestrator"` from it.
 - `CLAUDE.md` (from the template) only where the target has none. It also provisions some binaries, a workflow and MCP config.
 
@@ -209,7 +209,7 @@ generated list.
 ## 🛠️ Workflows (Slash Commands)
 
 Workflows in `.agent/workflows/` define procedures. Claude MUST read them before execution.
-27 workflows exist in that directory in total — the table below is the BMAD product lifecycle
+32 workflows exist in that directory in total — the table below is the BMAD product lifecycle
 core, not the full list. For everything else (`/debug`, `/create`, `/test`, `/deploy`,
 `/dashboard`, `/wiki`, and more), read `.agent/workflows/` directly rather than trusting a
 hardcoded list here to stay current.

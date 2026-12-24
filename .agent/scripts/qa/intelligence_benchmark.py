@@ -57,7 +57,7 @@ def run_benchmark():
         result = {
             "id": task['id'],
             "name": task['name'],
-            "model": model,
+            "model": stats.get("model", model),  # who answered, not who was asked
             "score": score,
             "passed": score >= task['criteria'].get("min_score", 0.7),
             "feedback": feedback,

@@ -63,13 +63,7 @@ judge scores the full transcript and picks a winner.
 
 - **Python**: `.agent/scripts/orchestration/agent_arena.py`'s `conduct_debate(session_id, role,
   candidates, subtask)` — real LLM calls via `query_llm_safe`, local/cloud routing.
-- **Claude-native**: `.claude/workflows/agent-arena.js` — same shape, `parallel()` per round
-  (genuine barrier, not `pipeline()`, since all candidates argue simultaneously then the round
-  advances together), judge output validated via `schema` with the candidate list as a dynamic
-  enum (stricter than the source script's plain-text "must match one of these names, else
-  fall back to candidates[0]" check). Real run on this session's ethics-council veto-routing
-  question converged on the same winner as the local-Ollama Python run — see
-  `tasks/done/2026-09/2026-09-08-port-agent-arena-agent-arenapy-to-a-claudeworkflows-script.md` in `prompt-library`.
+- **In Claude Code**: `/agent-arena` runs the same script.
 
 ## Hidden War Room (Sequential Role-Play Debate)
 
@@ -80,11 +74,13 @@ on the end user → Arbitrator synthesizes a final verdict.
 - **Python**: `.agent/scripts/orchestration/hidden_war_room.py`'s `run_war_room(topic)` — also
   layers in a "DNA" user-preference-profile system (`load_dna`/`build_dna_block`/veto scoring)
   that personalizes each role's system prompt and can force a hard veto on the verdict.
-- **Claude-native**: `.claude/workflows/hidden-war-room.js` — same 4-role sequential shape,
-  **deliberately does not port the DNA/veto layer** (a separate personalization system, out of
-  scope for "make the debate mechanism visible" — flagged explicitly rather than silently
-  dropped). See
-  `tasks/done/2026-09/2026-09-08-port-hidden-war-room-hidden-war-roompy-to-a-claudeworkflows-script.md` in `prompt-library`.
+- **In Claude Code**: `/hidden-war-room` runs the same script.
+
+`/council-of-sages`, `/agent-arena`, `/true-arena`, `/hidden-war-room` and `/squad` start the Python scripts of
+`.agent/scripts/orchestration`; the scripts run from a terminal just as well. There is one engine: the former copies in
+`.claude/workflows/*.js` were removed. Each turn is recorded while the script runs, in `.agent/bus/debates/<run id>.jsonl`
+(`context/debate_events.py`), and the mod `debate-pane` of `prompt-library` shows it. The format is described there in
+`wiki/knowledge/bus_protocol.md` → "Debate events".
 
 ## Autonomous SRE & Resilience (War Room)
 

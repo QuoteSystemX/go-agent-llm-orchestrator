@@ -4,6 +4,7 @@ import os
 import re
 import datetime
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Optional
 
@@ -36,6 +37,16 @@ def save_json_atomic(path: Path, data: Any, indent: int = 2) -> bool:
     except OSError as e:
         logger.error("Error saving JSON to %s: %s", path, e)
         return False
+
+def print_json(data: Any, indent: Optional[int] = 2) -> None:
+    """Print JSON with readable letters; as escapes if the output is not UTF-8, as in a pipe on Windows."""
+    text = json.dumps(data, indent=indent, ensure_ascii=False)
+    try:
+        text.encode("utf-8")  # half of a surrogate pair from a model cannot be written
+        is_plain = (sys.stdout.encoding or "utf-8").lower().replace("-", "").replace("_", "") == "utf8"
+    except UnicodeEncodeError:
+        is_plain = False
+    print(text if is_plain else json.dumps(data, indent=indent))
 
 def validate_json(data: Any, schema_path: Path) -> tuple[bool, str]:
     """Validate JSON data against a schema (if jsonschema is installed)."""

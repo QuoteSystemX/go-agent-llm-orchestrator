@@ -21,6 +21,8 @@ except ImportError:
     sys.path.append(str(REPO_ROOT / ".agent" / "scripts" / "lib"))
     from llm_client import query_llm_safe
 
+from context.debate_events import DebateRun
+
 # Constants
 TASKS_DIR = REPO_ROOT / "tasks"
 RULES_FILE = REPO_ROOT / ".agent" / "config" / "router_rules.json"
@@ -211,7 +213,22 @@ def detect_cycles(nodes: dict[str, TaskNode]) -> bool:
                 return True
     return False
 
-def execute_task(node: TaskNode, run_dir: Path, active_models: set[str], model_name: str):
+def speaker(node: TaskNode) -> str:
+    """Name of a task's turn: one agent can hold several tasks of a graph."""
+    return f"{Path(str(node.agent)).stem} ({node.id})"
+
+def depths(nodes: dict[str, TaskNode]) -> dict[str, int]:
+    """1 for a task without dependencies, else one more than its deepest dependency (the graph has no cycles)."""
+    known: dict[str, int] = {}
+
+    def depth(node_id: str) -> int:
+        if node_id not in known:
+            known[node_id] = 1 + max((depth(dep) for dep in nodes[node_id].dependencies if dep in nodes), default=0)
+        return known[node_id]
+
+    return {node_id: depth(node_id) for node_id in nodes}
+
+def execute_task(node: TaskNode, run_dir: Path, active_models: set[str], model_name: str, debate: DebateRun, round_num: int):
     print(f"🚀 [RUNNING] {node.id} using agent {node.agent} (Model: {model_name})")
     start_time = time.time()
     
@@ -272,12 +289,14 @@ def execute_task(node: TaskNode, run_dir: Path, active_models: set[str], model_n
 
     # 5. Query LLM via Broker
     tier = node.model_override or agent_fm.get("model", "L2")
-    llm_response, source, stats = query_llm_safe(
-        prompt=prompt,
-        model=tier,
-        system_prompt=agent_sys_prompt,
-        default_model=model_name
-    )
+    with debate.turn(speaker(node), round_num) as turn:
+        llm_response, source, stats = query_llm_safe(
+            prompt=prompt,
+            model=tier,
+            system_prompt=agent_sys_prompt,
+            default_model=model_name
+        )
+        turn.answer(llm_response, source, stats)
 
     # Auto-save LLM response to outputs if they don't exist yet (local non-tool execution fallback)
     if node.outputs and llm_response and source != "stub":
@@ -416,6 +435,34 @@ def main():
     run_dir.mkdir(parents=True, exist_ok=True)
     print(f"📂 Created isolated artifact directory: {run_dir.relative_to(REPO_ROOT)}")
 
+    # Progress is also recorded on the bus (context/debate_events.py)
+    rounds = depths(nodes)
+    pending = sorted((n for n in nodes.values() if n.status == "pending"), key=lambda n: rounds[n.id])
+    with DebateRun("dag", "Task graph: " + ", ".join(str(n.id) for n in pending), [speaker(n) for n in pending]) as debate:
+        dag_failed = run_graph(nodes, run_dir, debate)
+        done = [n.id for n in pending if n.status == "completed"]
+        failed = [str(n.id) for n in nodes.values() if n.status == "failed"]
+        debate.finish(
+            "failed" if dag_failed else "completed",
+            f"{len(done)} of {len(pending)} tasks completed" + (f"; failed: {', '.join(failed)}" if failed else ""),
+        )
+
+    # Cleanup or preserve
+    if dag_failed:
+        print(f"❌ [DAG FAILED] One or more tasks failed. Artifacts preserved in: {run_dir.relative_to(REPO_ROOT)}")
+        sys.exit(1)
+    else:
+        print("✅ [DAG SUCCESS] All tasks executed successfully!")
+        try:
+            shutil.rmtree(run_dir)
+            print("🧹 Cleaned up isolated artifact directory.")
+        except Exception as e:
+            print(f"⚠️ Failed to delete run directory: {e}")
+        sys.exit(0)
+
+def run_graph(nodes: dict[str, TaskNode], run_dir: Path, debate: DebateRun) -> bool:
+    """Execute the pending tasks in the order of their dependencies. Returns True if the run failed."""
+    rounds = depths(nodes)
     # Concurrency Settings
     max_workers = int(os.environ.get("DAG_MAX_WORKERS", "3"))
     max_concurrent_models = int(os.environ.get("DAG_MAX_CONCURRENT_MODELS", "1"))
@@ -477,7 +524,7 @@ def main():
                     node.status = "running"
                     node.save()
                     active_models.add(m_name)
-                    executor.submit(execute_task, node, run_dir, active_models, m_name)
+                    executor.submit(execute_task, node, run_dir, active_models, m_name, debate, rounds[node.id])
                     any_running = True
             
             # Deadlock check: no running tasks and no eligible tasks can run
@@ -504,18 +551,8 @@ def main():
 
         time.sleep(0.5)
 
-    # Cleanup or preserve
-    if dag_failed:
-        print(f"❌ [DAG FAILED] One or more tasks failed. Artifacts preserved in: {run_dir.relative_to(REPO_ROOT)}")
-        sys.exit(1)
-    else:
-        print("✅ [DAG SUCCESS] All tasks executed successfully!")
-        try:
-            shutil.rmtree(run_dir)
-            print("🧹 Cleaned up isolated artifact directory.")
-        except Exception as e:
-            print(f"⚠️ Failed to delete run directory: {e}")
-        sys.exit(0)
+    executor.shutdown(wait=True)  # tasks still at work when another one failed
+    return dag_failed
 
 if __name__ == "__main__":
     main()

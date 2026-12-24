@@ -39,6 +39,8 @@ import argparse
 from datetime import datetime, timezone
 from pathlib import Path
 
+from lib.common import print_json
+
 logger = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).parent.parent.parent.parent
@@ -195,7 +197,7 @@ def generate_batch(agents: str, task: str) -> None:
             "priority": i + 1,
         })
 
-    print(json.dumps(batch, indent=2))
+    print_json(batch)
 
 
 def main() -> None:

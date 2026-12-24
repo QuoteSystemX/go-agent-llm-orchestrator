@@ -13,9 +13,10 @@ except ImportError:
         if d_path not in sys.path:
             sys.path.append(d_path)
 
-import json
 import sys
 from pathlib import Path
+
+from lib.common import print_json
 
 
 def parse_frontmatter(content):
@@ -175,4 +176,4 @@ if __name__ == "__main__":
     subtask_desc = sys.argv[3]
     
     result = run_auction(session_id, role, subtask_desc)
-    print(json.dumps(result, indent=2))
+    print_json(result)

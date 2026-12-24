@@ -6,6 +6,7 @@ Connects via UDS and manages tasks.
 
 import argparse
 import json
+import os
 import socket
 import sys
 import time
@@ -14,7 +15,12 @@ import subprocess
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-SOCKET_PATH = REPO_ROOT / ".agent" / "bus" / "orchestrator.sock"
+sys.path.insert(0, str(REPO_ROOT / ".agent" / "scripts"))
+
+from lib.daemon_socket import daemon_socket_path  # noqa: E402
+
+SOCKET_PATH = daemon_socket_path(REPO_ROOT)
+START_TIMEOUT_S = 20.0  # it reads every agent file first, which is slow on a Windows drive under WSL
 DAEMON_SCRIPT = REPO_ROOT / ".agent" / "scripts" / "orchestration" / "daemon" / "server.py"
 
 
@@ -29,7 +35,7 @@ def bootstrap_daemon() -> bool:
         log_file = log_dir / "daemon.log"
 
         with open(log_file, "a") as f:
-            subprocess.Popen(
+            process = subprocess.Popen(
                 [sys.executable, str(DAEMON_SCRIPT)],
                 stdout=f,
                 stderr=f,
@@ -38,10 +44,12 @@ def bootstrap_daemon() -> bool:
             )
 
         # Wait for the socket file to be created
-        for _ in range(15):
+        deadline = time.monotonic() + START_TIMEOUT_S
+        while time.monotonic() < deadline and process.poll() is None:
             time.sleep(0.2)
             if SOCKET_PATH.exists():
                 return True
+        print(f"❌ The daemon did not start, see {log_file}")
         return False
     except Exception as e:
         print(f"❌ Daemon auto-start error: {e}")
@@ -157,10 +165,6 @@ def main() -> None:
     parser.add_argument("--caller-role", type=str, default="infra-agent",
                         help="STORY-4: role for capability check (default: infra-agent). "
                              "Options: infra-agent, squad-agent, session-agent, human.")
-
-    # OS compatibility check for os module inside bootstrap
-    global os
-    import os
 
     args = parser.parse_args()
 

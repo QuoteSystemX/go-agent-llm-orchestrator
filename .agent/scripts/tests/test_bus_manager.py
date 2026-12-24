@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import io
 import unittest
 import shutil
 import sys
@@ -49,10 +50,9 @@ class TestBusManager(unittest.TestCase):
         bus.push("obj1", "requirement", "test-agent", '{"key": "val"}')
         
         # Capture output of pull
-        with patch('sys.stdout', new=MagicMock()) as mock_stdout:
+        with patch('sys.stdout', new=io.StringIO()) as mock_stdout:
             bus.pull("obj1")
-            output = mock_stdout.write.call_args_list[0][0][0]
-            data = json.loads(output)
+            data = json.loads(mock_stdout.getvalue())
             self.assertEqual(data["id"], "obj1")
             self.assertEqual(data["content"]["key"], "val")
 
@@ -80,9 +80,9 @@ class TestBusManager(unittest.TestCase):
 
     def test_list_objects(self):
         bus.push("obj1", "requirement", "test", "content")
-        with patch('sys.stdout', new=MagicMock()) as mock_stdout:
+        with patch('sys.stdout', new=io.StringIO()) as mock_stdout:
             bus.list_objects()
-            self.assertTrue(any("obj1" in str(call) for call in mock_stdout.write.call_args_list))
+            self.assertIn("obj1", mock_stdout.getvalue())
 
     def test_wait_for_object(self):
         # Simulate background push

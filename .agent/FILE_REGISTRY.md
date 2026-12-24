@@ -124,3 +124,4 @@
 | `.agent/skills/arbor-agent-tools/scripts/run_local_cycle.py` | Mechanized driver for a local-executor Arbor cycle (init/dispatch/record/finish) - wraps the repetitive `arbor_state.py` + `local_role_adapter.py` invocations from one cycle into a few CLI calls. Candidates (what to try) and scores (Claude judge output) are supplied as input; IDEATE and JUDGE are intentionally not automated. |
 | `.agent/scripts/health/catalog_size_check.py` | Fails when .agent/ARCHITECTURE.md outgrows its size limit. |
 | `.agent/scripts/dev/validate_task.py` | validate_task.py — checks task cards against .agent/wiki-templates/TASK_CARD.md. |
+| `.agent/scripts/context/debate_events.py` | Debate Events — writes the live progress of multi-agent debates to `.agent/bus/debates/`, one append-only JSONL file per run. |

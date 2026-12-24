@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -85,6 +86,11 @@ func (b *BrokerServer) executePromptLogic(ctx context.Context, prompt, systemPro
 		}
 	}
 
+	// "auto" is a request to choose, not the name of a model.
+	if name := strings.ToLower(modelOverride); name == "auto" || strings.HasSuffix(name, "/auto") {
+		modelOverride = ""
+	}
+
 	// Detect direct tier override: model="L2" skips complexity scoring and goes
 	// straight to the best available model for that tier.
 	tierOverride := ""
@@ -107,64 +113,7 @@ func (b *BrokerServer) executePromptLogic(ctx context.Context, prompt, systemPro
 	}
 
 	env := b.detectEnv()
-	discoverCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-
-	// Detect pulled models
-	pulled := make(map[string]string)
-	ollamaURL := b.getOllamaURL(env)
-	if models, err := b.fetchOllamaModels(discoverCtx, ollamaURL); err == nil {
-		for _, m := range models {
-			pulled[m] = ProviderOllama
-		}
-		fmt.Fprintf(os.Stderr, "[DEBUG] executor: Ollama models found: %v\n", models)
-	} else {
-		fmt.Fprintf(os.Stderr, "[DEBUG] executor: Ollama not available: %v\n", err)
-	}
-	if models, err := b.fetchOpenAICompatibleModels(discoverCtx, DefaultJanURL); err == nil {
-		for _, m := range models {
-			pulled[m] = ProviderJan
-		}
-		fmt.Fprintf(os.Stderr, "[DEBUG] executor: Jan models found (local): %v\n", models)
-	} else if env.IsWSL && env.WSLGateway != "" {
-		wslURL := fmt.Sprintf("http://%s:1337", env.WSLGateway)
-		if models, err := b.fetchOpenAICompatibleModels(discoverCtx, wslURL); err == nil {
-			for _, m := range models {
-				pulled[m] = ProviderJan
-			}
-			fmt.Fprintf(os.Stderr, "[DEBUG] executor: Jan models found (WSL gateway %s): %v\n", env.WSLGateway, models)
-		} else {
-			fmt.Fprintf(os.Stderr, "[DEBUG] executor: Jan not available on WSL gateway: %v\n", err)
-		}
-	} else {
-		fmt.Fprintf(os.Stderr, "[DEBUG] executor: Jan not available locally: %v\n", err)
-	}
-	if models, err := b.fetchOpenAICompatibleModels(discoverCtx, DefaultLMStudioURL); err == nil {
-		for _, m := range models {
-			pulled[m] = ProviderLMStudio
-		}
-	} else if env.IsWSL && env.WSLGateway != "" {
-		wslURL := fmt.Sprintf("http://%s:1234", env.WSLGateway)
-		if models, err := b.fetchOpenAICompatibleModels(discoverCtx, wslURL); err == nil {
-			for _, m := range models {
-				pulled[m] = ProviderLMStudio
-			}
-		}
-	}
-	// Standalone llama-server — URL is user-configured (random port), not guessed.
-	llamaCppURL := rules.LlamaCppBaseURL
-	if llamaCppURL == "" {
-		llamaCppURL = DefaultLlamaCppURL
-	}
-	if models, err := b.fetchOpenAICompatibleModels(discoverCtx, llamaCppURL); err == nil {
-		for _, m := range models {
-			pulled[m] = ProviderLlamaCpp
-		}
-		fmt.Fprintf(os.Stderr, "[DEBUG] executor: llama.cpp models found (%s): %v\n", llamaCppURL, models)
-	} else {
-		fmt.Fprintf(os.Stderr, "[DEBUG] executor: llama.cpp not available at %s: %v\n", llamaCppURL, err)
-	}
-
+	pulled := b.discoverLocalModels(ctx, env, rules)
 	fmt.Fprintf(os.Stderr, "[DEBUG] executor: pulled models count=%d: %v\n", len(pulled), pulled)
 
 	var decision *RoutingDecision
@@ -194,7 +143,12 @@ func (b *BrokerServer) executePromptLogic(ctx context.Context, prompt, systemPro
 				Provider: rules.HybridRouting.CloudFallbackProvider,
 				Tier:     "override",
 			}
-			if isHardwareMemoryLimitOk(modelOverride) {
+			isClaude := isClaudeModelName(modelOverride)
+			if decision.Provider == ProviderClaudeCode && !isClaude {
+				// Claude Code has no such model: answer with its default one.
+				decision.ModelID = b.pickBestCloud(decision.Tier, rules)
+			}
+			if !isClaude && isHardwareMemoryLimitOk(modelOverride) {
 				b.triggerBackgroundPull(modelOverride, rules, env)
 			}
 		}
@@ -233,6 +187,12 @@ func (b *BrokerServer) executePromptLogic(ctx context.Context, prompt, systemPro
 		}
 	}
 
+	// GUARANTEE C — local-only work must not reach the cloud, whichever path is taken below
+	// (the semantic cache sends the prompt to the provider too).
+	if isLocalOnly(ctx) && decision.Provider == rules.HybridRouting.CloudFallbackProvider {
+		return nil, fmt.Errorf("local-only request routed to cloud (%s tier=%s) — no local model available; refusing cloud", decision.ModelID, decision.Tier)
+	}
+
 	// 1b. Inject dynamic rules
 	var loader RuleLoaderPort = NewFileRuleLoaderAdapter(b.workspaceRoot)
 	injectedPrompt, err := loader.LoadRules(systemPrompt, prompt, decision.Tier)
@@ -261,7 +221,7 @@ func (b *BrokerServer) executePromptLogic(ctx context.Context, prompt, systemPro
 
 	// 3b. Semantic Caching
 	var promptEmbedding []float64
-	if rules.SemanticCache.Enabled {
+	if rules.SemanticCache.Enabled && decision.Provider != ProviderClaudeCode { // it has no embeddings
 		baseURL := b.getExecutionURL(ctx, decision.Provider, env, rules)
 		emb, embErr := b.fetchEmbedding(ctx, decision.Provider, baseURL, decision.ModelID, processedPrompt)
 		if embErr == nil {
@@ -302,10 +262,8 @@ func (b *BrokerServer) executePromptLogic(ctx context.Context, prompt, systemPro
 	}
 
 	// Budget check before cloud execution
-	if decision.Provider == rules.HybridRouting.CloudFallbackProvider || modelOverride == "" {
-		if b.isBudgetExceeded(rules) {
-			return nil, fmt.Errorf("cloud execution blocked: budget limit exceeded in watchdog_rules.json")
-		}
+	if decision.Provider == rules.HybridRouting.CloudFallbackProvider && b.isCloudBlocked(rules) {
+		return nil, errors.New("cloud execution blocked: " + budgetExceededMessage)
 	}
 
 	// 4. Execution (Proxy LLM call with local retries if needed)
@@ -359,7 +317,8 @@ func (b *BrokerServer) executePromptLogic(ctx context.Context, prompt, systemPro
 	// forced call_agent on iter=0 — simple queries like "привет" use tool_choice:auto
 	// and typically return end_turn in a single iteration.
 	orchCtx := isOrchestratorContext(systemPrompt)
-	useAgenticLoop := jsonSchema == "" && orchCtx
+	// The loop speaks Jan's API; every other provider answers on the buffered path.
+	useAgenticLoop := jsonSchema == "" && orchCtx && decision.Provider == ProviderJan
 	fmt.Fprintf(os.Stderr, "[DEBUG] executePromptLogic: sysPromptLen=%d orchCtx=%v useAgenticLoop=%v jsonSchema=%q localOnly=%v\n",
 		len(systemPrompt), orchCtx, useAgenticLoop, jsonSchema, isLocalOnly(ctx))
 	if len(systemPrompt) > 0 {
@@ -441,12 +400,6 @@ func (b *BrokerServer) executePromptLogic(ctx context.Context, prompt, systemPro
 
 		// If decision is to use cloud directly
 		if decision.Provider == rules.HybridRouting.CloudFallbackProvider {
-			// GUARANTEE C — sub-agents are local-only. If routing chose cloud for a
-			// local-only request (e.g. no local model for this tier), error instead of
-			// escaping to cloud.
-			if isLocalOnly(ctx) {
-				return nil, fmt.Errorf("local-only request routed to cloud (%s tier=%s) — no local model available; refusing cloud", decision.ModelID, decision.Tier)
-			}
 			baseURL := b.getExecutionURL(ctx, decision.Provider, env, rules)
 			responseText, executionErr = executeWithSchemaRetry(decision.ModelID, decision.Provider, baseURL, processedPrompt, systemPrompt, jsonSchema, stream, 2)
 			finalProvider = decision.Provider
@@ -503,8 +456,8 @@ func (b *BrokerServer) executePromptLogic(ctx context.Context, prompt, systemPro
 			cloudProvider := rules.HybridRouting.CloudFallbackProvider
 
 			// Check budget before cloud fallback
-			if b.isBudgetExceeded(rules) {
-				return nil, fmt.Errorf("cloud fallback blocked: budget limit exceeded. Local error: %s", executionErr.Error())
+			if b.isCloudBlocked(rules) {
+				return nil, fmt.Errorf("cloud fallback blocked: %s. Local error: %s", budgetExceededMessage, executionErr.Error())
 			}
 
 			cloudModel := b.pickBestCloud(decision.Tier, rules)
@@ -512,8 +465,8 @@ func (b *BrokerServer) executePromptLogic(ctx context.Context, prompt, systemPro
 
 			fallbackResponse, errFb := executeWithSchemaRetry(cloudModel, cloudProvider, cloudURL, processedPrompt, systemPrompt, jsonSchema, stream, 2)
 			if errFb == nil {
-				// Cache fallback response
-				b.saveCache(cacheKey, fallbackResponse)
+				// Cache under the model that answered, not the local one that failed
+				b.saveCache(b.getCacheKey(processedPrompt, systemPrompt, cloudModel), fallbackResponse)
 
 				return &ExecutionResult{
 					Response: fallbackResponse,
@@ -525,8 +478,9 @@ func (b *BrokerServer) executePromptLogic(ctx context.Context, prompt, systemPro
 					},
 				}, nil
 			}
+			return nil, fmt.Errorf("execution failed: %w; cloud fallback %s failed: %w", executionErr, cloudProvider, errFb)
 		}
-		return nil, fmt.Errorf("execution failed: %s", executionErr.Error())
+		return nil, fmt.Errorf("execution failed: %w", executionErr)
 	}
 
 	// 5. Caching Middleware (Save cache)
@@ -586,14 +540,7 @@ func (b *BrokerServer) getExecutionURL(ctx context.Context, provider string, env
 
 	// Local OpenAI-compatible providers — try localhost first, then WSL gateway.
 	// Use the configured health timeout so all local providers get the same budget.
-	localTimeoutMs := rules.Timeouts.HealthMs
-	if localTimeoutMs <= 0 {
-		localTimeoutMs = rules.HybridRouting.OllamaHealthTimeoutMs
-	}
-	if localTimeoutMs <= 0 {
-		localTimeoutMs = 1500
-	}
-	localTimeout := time.Duration(localTimeoutMs) * time.Millisecond
+	localTimeout := probeTimeout(rules)
 
 	if provider == ProviderJan {
 		if env.IsWSL && env.WSLGateway != "" {
@@ -609,15 +556,8 @@ func (b *BrokerServer) getExecutionURL(ctx context.Context, provider string, env
 	}
 	if provider == ProviderLMStudio {
 		if env.IsWSL && env.WSLGateway != "" {
-			reqCtx, cancel := context.WithTimeout(ctx, localTimeout)
-			if _, err := b.fetchOpenAICompatibleModels(reqCtx, DefaultLMStudioURL); err != nil {
-				wslURL := fmt.Sprintf("http://%s:1234", env.WSLGateway)
-				if _, err2 := b.fetchOpenAICompatibleModels(reqCtx, wslURL); err2 == nil {
-					cancel()
-					return wslURL
-				}
-			}
-			cancel()
+			_, url, _ := fetchWithWSLFallback(ctx, b.fetchOpenAICompatibleModels, DefaultLMStudioURL, lmStudioDefaultPort, env, localTimeout)
+			return url // the default address when neither answers; the call itself reports the error
 		}
 		return DefaultLMStudioURL
 	}
@@ -638,6 +578,9 @@ func (b *BrokerServer) getExecutionURL(ctx context.Context, provider string, env
 // getCloudURL returns the API URL for a cloud provider.
 // By default, antigravity uses the standard antigravity API endpoint.
 func (b *BrokerServer) getCloudURL(provider string, rules *RouterRules) string {
+	if provider == ProviderClaudeCode {
+		return "" // reached through its command line tool
+	}
 	// If the provider has a configured API URL, use it
 	if rules.HybridRouting.CloudFallbackProvider == provider {
 		// Default antigravity endpoint (no /v1 — OpenAI handler appends it)
@@ -679,6 +622,10 @@ func (b *BrokerServer) executeLLMCall(ctx context.Context, model string, provide
 	}
 	ctx, cancel := context.WithTimeout(ctx, genTimeout)
 	defer cancel()
+
+	if provider == ProviderClaudeCode {
+		return b.executeClaudeCode(ctx, model, prompt, systemPrompt, jsonSchema)
+	}
 
 	client := b.clientSlow
 	if client == nil {
@@ -1161,15 +1108,18 @@ func (b *BrokerServer) updateTelemetryAfterCall(provider string, model string, p
 	cost := (float64(inputTokens)/1000.0)*pricing.InputPricePer1K +
 		(float64(outputTokens)/1000.0)*pricing.OutputPricePer1K
 
-	entry := TelemetryEntry{
+	b.recordTelemetry(TelemetryEntry{
 		Timestamp:    time.Now().UTC().Format(time.RFC3339),
 		Provider:     provider,
 		Model:        model,
 		InputTokens:  inputTokens,
 		OutputTokens: outputTokens,
 		CostUSD:      cost,
-	}
+	})
+}
 
+// recordTelemetry adds one cloud call to telemetry.json, whose total the budget check reads.
+func (b *BrokerServer) recordTelemetry(entry TelemetryEntry) {
 	telemetryPath := filepath.Join(b.workspaceRoot, ".agent", "bus", "telemetry.json")
 
 	b.semaphoresMu.Lock()
@@ -1185,7 +1135,11 @@ func (b *BrokerServer) updateTelemetryAfterCall(provider string, model string, p
 		_ = json.Unmarshal(data, &telemetry)
 	}
 
-	telemetry.TotalCostUSD += cost
+	// The total is money spent. Claude Code runs on a subscription: its list price stays in
+	// the entry only, so it neither uses up the budget nor lowers the tier of later prompts.
+	if entry.Provider != ProviderClaudeCode {
+		telemetry.TotalCostUSD += entry.CostUSD
+	}
 	telemetry.Calls = append(telemetry.Calls, entry)
 
 	// Trim calls to last 1000 to prevent unbounded growth
@@ -1196,6 +1150,15 @@ func (b *BrokerServer) updateTelemetryAfterCall(provider string, model string, p
 	writeData, _ := json.MarshalIndent(telemetry, "", "  ")
 	_ = os.MkdirAll(filepath.Dir(telemetryPath), 0755)
 	_ = os.WriteFile(telemetryPath, writeData, 0644)
+}
+
+const budgetExceededMessage = "budget limit exceeded (cost_limit_per_task_usd in .agent/config/watchdog_rules.json " +
+	"against total_cost_usd in .agent/bus/telemetry.json, which is never reset automatically)"
+
+// isCloudBlocked reports whether the budget forbids a call to the cloud fallback. Claude Code
+// has no limit here, by the owner's decision: the subscription limits its usage.
+func (b *BrokerServer) isCloudBlocked(rules *RouterRules) bool {
+	return rules.HybridRouting.CloudFallbackProvider != ProviderClaudeCode && b.isBudgetExceeded(rules)
 }
 
 // isBudgetExceeded checks if the accumulated cost exceeds the watchdog limit

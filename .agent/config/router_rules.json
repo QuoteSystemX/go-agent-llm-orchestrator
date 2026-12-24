@@ -291,6 +291,13 @@
         "gemma-4-26B-A4B-it-UD-IQ4_XS"
       ]
     },
+    "claude-code": {
+      "_comment": "Aliases of the claude command line tool; each means the newest model of that family.",
+      "L1": "haiku",
+      "L2": "sonnet",
+      "L3": "sonnet",
+      "L4": "opus"
+    },
     "antigravity": {
       "L1": "gemini-3-flash",
       "L2": "gemini-3.1-pro-low",
@@ -455,11 +462,11 @@
   "hybrid_routing": {
     "enabled": true,
     "primary_provider": "ollama",
-    "cloud_fallback_provider": "antigravity",
+    "cloud_fallback_provider": "claude-code",
     "ollama_base_url": "auto",
     "ollama_health_timeout_ms": 1500,
     "cloud_on_tiers": [],
-    "comment": "L1-L4 go to local Ollama by default. If Ollama is unreachable, all tiers fall back to cloud. Set jan_base_url or JAN_BASE_URL env var to override Jan auto-detection (useful in WSL)."
+    "comment": "L1-L4 go to local Ollama by default. If no local backend serves a model, or the local call fails, the request goes to cloud_fallback_provider: claude-code (the claude command line tool with the account signed in there) or antigravity. Set jan_base_url or JAN_BASE_URL env var to override Jan auto-detection (useful in WSL)."
   },
   "_llamacpp_base_url_comment": "Set llamacpp_base_url below to the ACTUAL address printed by llama-server on startup (its port is random/user-chosen, not a fixed default). Re-read on every request — edit this value after each llama-server restart, no broker restart needed.",
   "llamacpp_base_url": "http://localhost:8080",
@@ -468,6 +475,7 @@
     "jan": 1,
     "lm-studio": 1,
     "llamacpp": 1,
+    "claude-code": 2,
     "default": 4
   },
   "semantic_cache": {

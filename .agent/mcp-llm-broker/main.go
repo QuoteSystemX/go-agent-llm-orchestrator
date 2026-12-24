@@ -392,60 +392,11 @@ func (b *BrokerServer) runCLIMode(ctx context.Context, tool string, argsJSON str
 func (b *BrokerServer) handleGetRoutingDecision(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	taskDesc, _ := req.RequireString("task_description")
 
-	// Detect pulled models from local backends
-	pulled := make(map[string]string)
-	env := b.detectEnv()
-
-	discoverCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-
-	// Gather models from Ollama
-	ollamaURL := b.getOllamaURL(env)
-	if models, err := b.fetchOllamaModels(discoverCtx, ollamaURL); err == nil {
-		for _, m := range models {
-			pulled[m] = ProviderOllama
-		}
+	rules, err := b.loadRules()
+	if err != nil {
+		return mcp.NewToolResultError("failed to load routing rules: " + err.Error()), nil
 	}
-
-	// Gather models from Jan (with WSL gateway fallback)
-	if models, err := b.fetchOpenAICompatibleModels(discoverCtx, DefaultJanURL); err == nil {
-		for _, m := range models {
-			pulled[m] = ProviderJan
-		}
-	} else if env.IsWSL && env.WSLGateway != "" {
-		wslURL := fmt.Sprintf("http://%s:1337", env.WSLGateway)
-		if models, err := b.fetchOpenAICompatibleModels(discoverCtx, wslURL); err == nil {
-			for _, m := range models {
-				pulled[m] = ProviderJan
-			}
-		}
-	}
-
-	// Gather models from LM Studio (with WSL gateway fallback)
-	if models, err := b.fetchOpenAICompatibleModels(discoverCtx, DefaultLMStudioURL); err == nil {
-		for _, m := range models {
-			pulled[m] = ProviderLMStudio
-		}
-	} else if env.IsWSL && env.WSLGateway != "" {
-		wslURL := fmt.Sprintf("http://%s:1234", env.WSLGateway)
-		if models, err := b.fetchOpenAICompatibleModels(discoverCtx, wslURL); err == nil {
-			for _, m := range models {
-				pulled[m] = ProviderLMStudio
-			}
-		}
-	}
-
-	// Gather models from a standalone llama-server — URL is user-configured
-	// (random port), not guessed via WSL-gateway fallback like the providers above.
-	llamaCppURL := DefaultLlamaCppURL
-	if rules, err := b.loadRules(); err == nil && rules.LlamaCppBaseURL != "" {
-		llamaCppURL = rules.LlamaCppBaseURL
-	}
-	if models, err := b.fetchOpenAICompatibleModels(discoverCtx, llamaCppURL); err == nil {
-		for _, m := range models {
-			pulled[m] = ProviderLlamaCpp
-		}
-	}
+	pulled := b.discoverLocalModels(ctx, b.detectEnv(), rules)
 
 	decision, err := b.makeRoutingDecision(taskDesc, pulled, "")
 	if err != nil {
@@ -504,6 +455,12 @@ func detectWorkspaceRoot() string {
 // Structs for Discovery Tool
 type OllamaModel struct {
 	Name string `json:"name"`
+	// RemoteHost is set for a model that Ollama forwards to its cloud.
+	RemoteHost string `json:"remote_host"`
+}
+
+func (m OllamaModel) isRemote() bool {
+	return m.RemoteHost != "" || strings.HasSuffix(m.Name, ":cloud") || strings.HasSuffix(m.Name, "-cloud")
 }
 
 type OllamaTagsResponse struct {
@@ -795,6 +752,18 @@ func (b *BrokerServer) getOllamaURL(env EnvironmentInfo) string {
 }
 
 func (b *BrokerServer) fetchOllamaModels(ctx context.Context, baseURL string) ([]string, error) {
+	tags, err := b.fetchOllamaTags(ctx, baseURL)
+	if err != nil {
+		return nil, err
+	}
+	var models []string
+	for _, m := range tags {
+		models = append(models, m.Name)
+	}
+	return models, nil
+}
+
+func (b *BrokerServer) fetchOllamaTags(ctx context.Context, baseURL string) ([]OllamaModel, error) {
 	url := fmt.Sprintf("%s/api/tags", baseURL)
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
@@ -824,11 +793,7 @@ func (b *BrokerServer) fetchOllamaModels(ctx context.Context, baseURL string) ([
 		return nil, err
 	}
 
-	var models []string
-	for _, m := range tagsResp.Models {
-		models = append(models, m.Name)
-	}
-	return models, nil
+	return tagsResp.Models, nil
 }
 
 func (b *BrokerServer) fetchOpenAICompatibleModels(ctx context.Context, baseURL string) ([]string, error) {

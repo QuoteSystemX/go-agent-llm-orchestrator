@@ -13,7 +13,9 @@ except ImportError:
         if d_path not in sys.path:
             sys.path.append(d_path)
 
+import tempfile
 import unittest
+from unittest.mock import patch
 import sys
 import os
 from pathlib import Path
@@ -33,6 +35,14 @@ _STUB_VERDICT = '{"status": "approved", "confidence": 0.8, "conditions": [], "su
 
 
 class TestPhase23(unittest.TestCase):
+    def setUp(self):
+        # Debates record their progress on the bus: keep it out of the real one
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patcher = patch("context.debate_events.DEBATES_DIR", Path(tmp.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
 
     @unittest.mock.patch('orchestration.hidden_war_room.query_llm_safe',
                          return_value=(_STUB_VERDICT, "stub", {}))

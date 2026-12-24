@@ -10,7 +10,7 @@ Unified Agent Kit is a modular system consisting of:
 
 - **69 Specialist Agents** - Role-based AI personas
 - **181 Skills** - Domain-specific knowledge modules
-- **27 Workflows** - Slash command procedures
+- **32 Workflows** - Slash command procedures
 - **2 MCP Servers** - `local-skill-server` Go binary (skills_load, skills_list, skills_search) + `mcp-server-agent-kit` (Council, Jobs, RBAC, Governance)
 - **Core Infrastructure** - Bus, Router, Telemetry, Dashboard, **Resilience Chain**
 - **Autonomous SRE** - Incident Watcher, War Room Manager
@@ -384,6 +384,11 @@ Slash command procedures. Invoke with `/command`.
 | `/deploy`             | Deploy application                     |
 | `/enhance`            | Improve existing code                  |
 | `/orchestrate`        | Multi-agent coordination               |
+| `/council-of-sages`   | Debate a plan, get a verdict           |
+| `/agent-arena`        | Candidate approaches compete           |
+| `/true-arena`         | Models compete on one question         |
+| `/hidden-war-room`    | Four roles discuss a question          |
+| `/squad`              | Squad orchestrator (`bin/orchestrate`) |
 | `/plan`               | Task breakdown                         |
 | `/preview`            | Preview changes                        |
 | `/status`             | Check project status                   |
@@ -843,7 +848,7 @@ python3 .agent/scripts/sync_claude_agents.py --profile mobile
 - `.agent/` — Unified Agent Kit (unchanged)
 - `.claude/agents/` — Claude Code subagents (generated, filtered by profile if set)
 - `.claude/commands/` — Claude Code slash commands (generated)
-- `.claude/workflows/*.js` — Claude Code native Workflow scripts (hand-authored, not generated from `.agent/workflows/` — synced verbatim)
+- `.claude/workflows/*.js` — Claude Code native Workflow scripts (hand-authored, synced verbatim; none at present)
 - `.agent/local-skill-server/bin/` — Pre-built Go binaries (linux-amd64, linux-arm64)
 - `CLAUDE.md` — first-time provisioning only (target repos own their copy after that)
 
@@ -864,7 +869,7 @@ Triggers on changes to `.agent/**` or `.claude/**`. Binaries are built by `build
 | ------------------- | ----------------------------------------------- |
 | **Total Agents**    | 69                                              |
 | **Total Skills**    | 181                                             |
-| **Total Workflows** | 27                                              |
+| **Total Workflows** | 32                                              |
 | **Total Scripts**   | 336                                             |
 | **Total Patterns**  | 23                                              |
 | **MCP Servers**     | 2 (`local-skill-server` + `mcp-server-agent-kit`, stdio)        |

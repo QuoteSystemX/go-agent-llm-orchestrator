@@ -47,11 +47,13 @@ try:
     from lib.paths import REPO_ROOT
     from lib.common import load_json_safe, save_json_atomic
     from lib.llm_client import call_mcp_broker
+    from context.debate_events import DebateRun
 except ImportError:
     sys.path.append(str(_SCRIPTS_DIR.parent))
     from lib.paths import REPO_ROOT
     from lib.common import load_json_safe, save_json_atomic
     from lib.llm_client import call_mcp_broker
+    from context.debate_events import DebateRun
 
 INCIDENTS_LOG = REPO_ROOT / ".agent" / "logs" / "incidents.jsonl"
 # NOT under .agent/logs/ — that whole directory is gitignored, but this state
@@ -157,12 +159,15 @@ def redact_blameless(text: str) -> str:
 
 # ── Agent calls ──────────────────────────────────────────────────────────────
 
-def _call_agent(agent_name: str, task: str) -> str:
-    result = call_mcp_broker("call_agent", {"agent_name": agent_name, "task": task})
-    return result.get("response", "")
+def _call_agent(agent_name: str, task: str, debate: DebateRun, round_num: int) -> str:
+    with debate.turn(agent_name, round_num) as turn:
+        result = call_mcp_broker("call_agent", {"agent_name": agent_name, "task": task})
+        response = result.get("response", "")
+        turn.answer(response, result.get("provider", ""), {"model": result.get("model_used", "")})
+    return response
 
 
-def _run_retro(root_cause: str, incidents: list[dict]) -> str:
+def _run_retro(root_cause: str, incidents: list[dict], debate: DebateRun) -> str:
     """Two-hop retro: debugger confirms the pattern, sre-engineer proposes
     the structural fix. Returns raw (not yet redacted) ADR body text.
     """
@@ -179,7 +184,7 @@ def _run_retro(root_cause: str, incidents: list[dict]) -> str:
         "symptoms), and summarize the mechanism in 2-3 sentences. Do not name which agent or PR "
         "fixed each incident — describe the mechanism only."
     )
-    pattern_confirmation = _call_agent("debugger", debugger_task)
+    pattern_confirmation = _call_agent("debugger", debugger_task, debate, 1)
 
     sre_task = (
         f"A recurring root cause ('{root_cause}') has been confirmed across {len(incidents)} "
@@ -190,7 +195,7 @@ def _run_retro(root_cause: str, incidents: list[dict]) -> str:
         "## Decision Outcome, ## Consequences. Do not name which agent or PR fixed any prior "
         "occurrence — describe the mechanism and the structural fix only."
     )
-    return _call_agent("sre-engineer", sre_task)
+    return _call_agent("sre-engineer", sre_task, debate, 2)
 
 
 # ── ADR writing ──────────────────────────────────────────────────────────────
@@ -265,9 +270,13 @@ def run(days: int, dry_run: bool) -> list[Path]:
             print(f"[DRY] would call debugger + sre-engineer for '{root_cause}'")
             continue
 
-        raw_body = _run_retro(root_cause, incs)
-        redacted_body = redact_blameless(raw_body)
-        path = _write_adr(root_cause, len(incs), redacted_body, dry_run=False)
+        # Both turns are also recorded on the bus while they run (context/debate_events.py)
+        topic = f"{root_cause}: {len(incs)} incidents"
+        with DebateRun("blameless-retro", topic, ("debugger", "sre-engineer")) as debate:
+            raw_body = _run_retro(root_cause, incs, debate)
+            redacted_body = redact_blameless(raw_body)
+            path = _write_adr(root_cause, len(incs), redacted_body, dry_run=False)
+            debate.finish("ADR proposed", path.name)
         _mark_processed(key)
         written.append(path)
 

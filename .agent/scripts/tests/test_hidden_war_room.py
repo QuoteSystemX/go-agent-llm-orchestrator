@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import tempfile
 import unittest
 import sys
 from pathlib import Path
@@ -21,6 +22,14 @@ _STUB_RESP = '{"status": "approved", "confidence": 0.8, "conditions": [], "summa
 
 
 class TestHiddenWarRoom(unittest.TestCase):
+    def setUp(self):
+        # Debates record their progress on the bus: keep it out of the real one
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patcher = patch("context.debate_events.DEBATES_DIR", Path(tmp.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     @patch('orchestration.hidden_war_room.query_llm_safe',
            return_value=(_STUB_RESP, "stub", {}))
     @patch('orchestration.hidden_war_room.bus_manager', new=None)

@@ -353,6 +353,10 @@ func TestExecuteLLMCall_ConcurrencyLimit(t *testing.T) {
 func TestExecuteLLMCall_LocalRetryFailover(t *testing.T) {
 	// First server (Ollama mock) fails with 500
 	serverOllama := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/tags" {
+			_, _ = w.Write([]byte(`{"models":[{"name":"qwen2.5-coder:14b"},{"name":"codestral:22b"}]}`))
+			return
+		}
 		w.WriteHeader(http.StatusInternalServerError)
 		_, _ = w.Write([]byte(`{"error": "Internal error"}`))
 	}))
@@ -360,6 +364,10 @@ func TestExecuteLLMCall_LocalRetryFailover(t *testing.T) {
 
 	// Second server (Jan mock) succeeds — Jan uses Anthropic /messages format.
 	serverJan := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/models") {
+			_, _ = w.Write([]byte(`{"data":[{"id":"DeepSeek-R1-0528-Qwen3-8B-IQ4_XS"},{"id":"Jan-v3.5-4B-Q4_K_XL"}]}`))
+			return
+		}
 		if !strings.HasSuffix(r.URL.Path, "/messages") {
 			http.Error(w, "wrong path", http.StatusNotFound)
 			return
@@ -464,6 +472,10 @@ func TestExecuteLLMCall_SemanticCacheHit(t *testing.T) {
 	embedServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
+		if strings.HasSuffix(r.URL.Path, "/models") {
+			_, _ = w.Write([]byte(`{"data": [{"id": "Jan-v3.5-4B-Q4_K_XL"}]}`))
+			return
+		}
 		_, _ = w.Write([]byte(`{"data": [{"embedding": [1.0, 0.0]}]}`))
 	}))
 	defer embedServer.Close()

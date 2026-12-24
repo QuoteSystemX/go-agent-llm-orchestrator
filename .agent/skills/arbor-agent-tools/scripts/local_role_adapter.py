@@ -100,6 +100,10 @@ JUDGE_WRAPPER = (
 )
 
 
+# The broker sends a prompt here when no local model can answer; this adapter is for local ones.
+CLOUD_SOURCES = {"claude-code", "antigravity"}
+
+
 def resolve_broker_bin(cwd: Path, explicit: str | None) -> str:
     if explicit:
         return explicit
@@ -224,9 +228,12 @@ def call_broker(
             f"broker call failed (exit {proc.returncode}): {proc.stderr[-2000:]}"
         )
     try:
-        return json.loads(proc.stdout.strip())
+        result = json.loads(proc.stdout.strip())
     except json.JSONDecodeError as exc:
         raise SystemExit(f"broker returned non-JSON stdout: {exc}\n{proc.stdout[:2000]}")
+    if result.get("source") in CLOUD_SOURCES:
+        raise SystemExit(f"no local model answered; the broker used {result['source']}")
+    return result
 
 
 def strip_code_fence(text: str) -> str:

@@ -158,6 +158,11 @@ COMMAND_META: dict[str, dict] = {
         "argument-hint": "",
         "allowed-tools": "Read, Grep, Glob, Bash, Write, Edit",
     },
+    "council-of-sages": {"argument-hint": "<plan or path to it>", "allowed-tools": "Read, Bash"},
+    "agent-arena": {"argument-hint": "<question and the candidates>", "allowed-tools": "Read, Bash"},
+    "true-arena": {"argument-hint": "<question>", "allowed-tools": "Read, Bash"},
+    "hidden-war-room": {"argument-hint": "<question>", "allowed-tools": "Read, Bash"},
+    "squad": {"argument-hint": "<task>", "allowed-tools": "Read, Bash"},
 }
 
 # Skills injected by the sync script into agent files (in addition to frontmatter skills).

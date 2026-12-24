@@ -26,11 +26,11 @@ from typing import Optional
 # Import from common lib
 try:
     from lib.paths import BUS_DIR, WATCHDOG_RULES_PATH
-    from lib.common import load_json_safe, save_json_atomic
+    from lib.common import load_json_safe, print_json, save_json_atomic
 except ImportError:
     sys.path.append(str(Path(__file__).resolve().parent.parent))
     from lib.paths import BUS_DIR, WATCHDOG_RULES_PATH
-    from lib.common import load_json_safe, save_json_atomic
+    from lib.common import load_json_safe, print_json, save_json_atomic
 
 BUS_FILE = BUS_DIR / "context.json"
 
@@ -113,7 +113,7 @@ def pull(obj_id: str) -> None:
     
     for obj in data.get("objects", []):
         if obj["id"] == obj_id:
-            print(json.dumps(obj))
+            print_json(obj, indent=None)
             return
             
     print(f"❌ Object '{obj_id}' not found.")

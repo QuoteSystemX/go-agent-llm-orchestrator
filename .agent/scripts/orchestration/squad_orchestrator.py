@@ -20,6 +20,7 @@ import subprocess
 import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import nullcontext
 from pathlib import Path
 from time import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -29,6 +30,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / ".agent" / "scripts"))
 
+from context.debate_events import DebateRun  # noqa: E402
 from lib.common import load_json_safe, save_json_atomic  # noqa: E402
 from lib.llm_client import query_llm_safe  # noqa: E402
 from orchestration.squad_schemas import AgentNode, HierarchyGraph, TaskState  # noqa: E402
@@ -224,6 +226,8 @@ class ExecutionEngine:
         self.sandbox = sandbox
         self._session_id = uuid.uuid4().hex[:12]
         self._start_time = time()
+        self._debate: Optional[DebateRun] = None  # set while run() works
+        self._round = 1
         self._trace: Dict[str, Any] = {
             "session_id": self._session_id,
             "traversal_path": [],
@@ -265,15 +269,33 @@ class ExecutionEngine:
 
     # ── Entry point ───────────────────────────────────────────────────────────
 
-    def run(self, state: TaskState) -> TaskState:
-        try:
-            state = self._route_from_cto(state)
-        except Exception as exc:
-            logger.error("[Engine] Fatal error: %s", exc)
-            state.status = "failed"
-        finally:
-            self._persist_trace(state)
+    def run(self, state: TaskState, topic: str = "") -> TaskState:
+        """Run the task; its progress is also recorded on the bus (context/debate_events.py).
+
+        `topic` names the run there when the description carries injected context.
+        """
+        with DebateRun("squad", topic or state.issue_description, ["cto"]) as debate:
+            self._debate = debate
+            error = ""
+            try:
+                state = self._route_from_cto(state)
+            except Exception as exc:
+                logger.error("[Engine] Fatal error: %s", exc)
+                state.status = "failed"
+                error = str(exc)
+            finally:
+                self._persist_trace(state)
+                self._debate = None
+            attempts = (state.test_results or {}).get("attempts", 0)
+            if self.dry_run:
+                debate.finish("dry run", error)
+            else:
+                debate.finish(state.status, error or f"go test: {state.status} after {attempts} attempt(s)")
         return state
+
+    def _turn(self, agent_name: str):
+        """A recorded turn; `None` in place of it when run() is not at work."""
+        return self._debate.turn(agent_name, self._round) if self._debate else nullcontext()
 
     # ── CTO routing ───────────────────────────────────────────────────────────
 
@@ -322,6 +344,7 @@ class ExecutionEngine:
             logger.warning("[Engine] Lead '%s' not in graph, using default subtasks", lead_name)
             state.subtasks = self._default_subtasks(state)
         else:
+            self._round += 1
             self._visit(lead_name, state)
             state.subtasks = self._decompose_task(lead_name, state)
 
@@ -333,6 +356,7 @@ class ExecutionEngine:
         dev_agent = self._find_agent_by_keyword(delegates, "go") or "go-specialist"
         test_agent = self._find_agent_by_keyword(delegates, "test") or "test-engineer"
 
+        self._round += 1
         self._run_parallel(state, dev_agent, test_agent)
 
         state.status = "testing"
@@ -411,7 +435,13 @@ class ExecutionEngine:
     def _verification_loop(self, state: TaskState, dev_agent: str) -> TaskState:
         errors: Optional[str] = None
         for attempt in range(1, MAX_SELF_HEAL_RETRIES + 1):
-            success, errors = self._run_tests()
+            self._round += 1
+            with self._turn("go test") as turn:
+                success, errors = self._run_tests()
+                if turn and self.dry_run:
+                    turn.answer("Dry run: the tests were not started.", "dry-run")
+                elif turn:
+                    turn.answer("passed" if success else errors or "failed", "program")
             self._trace["verification_attempts"].append({
                 "attempt": attempt,
                 "command": "go test -race ./...",
@@ -420,9 +450,15 @@ class ExecutionEngine:
             })
 
             if success:
-                logger.info("[Engine] Tests passed on attempt %d", attempt)
+                if self.dry_run:
+                    logger.info("[Engine] Dry run: the tests were not started")
+                else:
+                    logger.info("[Engine] Tests passed on attempt %d", attempt)
                 state.status = "completed"
-                state.test_results = {"attempts": attempt, "status": "passed"}
+                state.test_results = {
+                    "attempts": attempt,
+                    "status": "not run (dry run)" if self.dry_run else "passed",
+                }
                 return state
 
             logger.warning(
@@ -638,6 +674,10 @@ class ExecutionEngine:
         state.trace_path.append(agent_name)
         self._trace["traversal_path"].append(agent_name)
         logger.info("[Engine] → %s", agent_name)
+        if self.dry_run:
+            with self._turn(agent_name) as turn:
+                if turn:
+                    turn.answer("Dry run: no model was asked.", "dry-run")
 
     def _call_llm(
         self, agent_name: str, prompt: str
@@ -691,7 +731,10 @@ class ExecutionEngine:
             logger.debug("Experience injection skipped: %s", e)
 
         t0 = time()
-        response, source, stats = query_llm_safe(prompt=prompt)
+        with self._turn(agent_name) as turn:
+            response, source, stats = query_llm_safe(prompt=prompt)
+            if turn:
+                turn.answer(response, source, stats)
         latency = round(time() - t0, 3)
         stats["latency_seconds"] = latency
 

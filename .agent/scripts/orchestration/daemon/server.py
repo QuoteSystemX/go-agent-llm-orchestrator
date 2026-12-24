@@ -19,13 +19,14 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO_ROOT / ".agent" / "scripts"))
 
 from lib.common import load_json_safe
+from lib.daemon_socket import daemon_socket_path
 from orchestration.squad_orchestrator import AgentScanner, GraphBuilder, ExecutionEngine
 from orchestration.squad_schemas import TaskState
 from orchestration.daemon.db import DaemonDB
 
 logger = logging.getLogger("orchestrator.daemon")
 
-SOCKET_PATH = REPO_ROOT / ".agent" / "bus" / "orchestrator.sock"
+SOCKET_PATH = daemon_socket_path(REPO_ROOT)
 LOCK_NAME = "workspace"
 
 # STORY-3.3 gate G: file-based fallback kill switch (ADR-007 §6.3). Written
@@ -319,6 +320,7 @@ class OrchestratorDaemon:
         # The daemon reads the human's INBOX.md at task start and prepends a
         # sanitized fragment to the task description. The strip_for_prompt()
         # function removes dangerous markup (defense-in-depth) before injection.
+        topic = task_desc  # shown in the debates pane, without the fragments added below
         inbox_fragment = self._build_inbox_fragment(target=task_id)
         if inbox_fragment:
             task_desc = f"{inbox_fragment}\n\n---\n\n{task_desc}"
@@ -349,13 +351,13 @@ class OrchestratorDaemon:
         self.db.save_task(task_id, state.model_dump())
 
         # Spawn background execution task
-        coro = self._execute_task_in_background(task_id, state, dry_run)
+        coro = self._execute_task_in_background(task_id, state, dry_run, topic)
         async_task = asyncio.create_task(coro)
         self.active_tasks[task_id] = async_task
 
         return {"status": "started", "task_id": task_id, "message": "Task execution started in background."}
 
-    async def _execute_task_in_background(self, task_id: str, state: TaskState, dry_run: bool) -> None:
+    async def _execute_task_in_background(self, task_id: str, state: TaskState, dry_run: bool, topic: str = "") -> None:
         """Run the ExecutionEngine and persist trace/release locks on completion."""
         try:
             logger.info("Starting background execution for task %s", task_id)
@@ -377,7 +379,7 @@ class OrchestratorDaemon:
                     loop.call_soon_threadsafe(self.broadcast, task_id, task_state.model_dump())
                 
                 engine._visit = patched_visit
-                return engine.run(state)
+                return engine.run(state, topic)
 
             final_state = await loop.run_in_executor(None, run_sync)
             

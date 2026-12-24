@@ -667,8 +667,42 @@ func (b *BrokerServer) getLocalCandidates(tier string, rules *RouterRules, pulle
 			}
 		}
 	}
+	if len(result) == 0 {
+		result = b.anyLocalCandidates(rules, pulledModels)
+	}
 	fmt.Fprintf(os.Stderr, "[DEBUG] router.getLocalCandidates: result=%d candidates\n", len(result))
 	return result
+}
+
+// anyLocalCandidates lists every running local chat model, best ranked first. It is the last
+// resort before the cloud: a model that is not configured for the tier, or not configured at
+// all, still answers locally.
+func (b *BrokerServer) anyLocalCandidates(rules *RouterRules, pulledModels map[string]string) []LocalCandidate {
+	var result []LocalCandidate
+	for model, provider := range pulledModels {
+		if isChatModel(model) && !b.isCircuitOpen(provider) {
+			result = append(result, LocalCandidate{Model: model, Provider: provider})
+		}
+	}
+	sort.Slice(result, func(i, j int) bool {
+		ri, rj := b.getModelRankScore(result[i].Model, rules), b.getModelRankScore(result[j].Model, rules)
+		if ri != rj {
+			return ri > rj
+		}
+		return result[i].Model < result[j].Model
+	})
+	return result
+}
+
+// isChatModel leaves out models that local servers list but that cannot answer a prompt.
+func isChatModel(model string) bool {
+	name := strings.ToLower(model)
+	for _, marker := range []string{"embed", "rerank", "whisper", "bge-", "minilm"} {
+		if strings.Contains(name, marker) {
+			return false
+		}
+	}
+	return true
 }
 
 func (b *BrokerServer) pickBestLocal(tier string, rules *RouterRules, pulledModels map[string]string) (string, string, bool) {
@@ -746,6 +780,9 @@ func (b *BrokerServer) pickBestLocal(tier string, rules *RouterRules, pulledMode
 func (b *BrokerServer) pickBestCloud(tier string, rules *RouterRules) string {
 	cloudProvider := rules.HybridRouting.CloudFallbackProvider
 	cloudMap := rules.Models[cloudProvider]
+	if _, ok := cloudMap[tier]; !ok {
+		tier = "L2" // a request for a model by name has no tier
+	}
 
 	primary := b.getStringOrFirst(cloudMap[tier])
 	alts := b.getStringSlice(cloudMap[tier+"_alt"])
@@ -755,6 +792,9 @@ func (b *BrokerServer) pickBestCloud(tier string, rules *RouterRules) string {
 		if m != "" {
 			return m
 		}
+	}
+	if cloudProvider == ProviderClaudeCode {
+		return claudeDefaultModel
 	}
 	return "gemini-3-flash" // Safe fallback
 }

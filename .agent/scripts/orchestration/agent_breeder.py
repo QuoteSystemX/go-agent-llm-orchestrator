@@ -10,6 +10,7 @@ from datetime import datetime
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.append(str(REPO_ROOT / ".agent" / "scripts"))
 
+from context.debate_events import DebateRun
 from lib.common import load_json_safe
 from lib.llm_client import query_llm
 
@@ -87,23 +88,36 @@ OUTPUT FORMAT (JSON ONLY):
 }}
 """
     
-    response, stats = query_llm(prompt, BREEDER_MODEL, system_prompt="Output ONLY valid JSON.")
-    
+    # Both turns are also recorded on the bus while they run (context/debate_events.py)
+    with DebateRun("agent-breeder", "Is a new specialist agent needed?", ("agent-breeder", "prompt-specialist")) as debate:
+        response = _ask(debate, "agent-breeder", 1, prompt, "Output ONLY valid JSON.")
+        _act_on(response, debate)
+
+def _ask(debate: DebateRun, agent: str, round_num: int, prompt: str, system_prompt: str) -> str:
+    with debate.turn(agent, round_num) as turn:
+        response, stats = query_llm(prompt, BREEDER_MODEL, system_prompt=system_prompt)
+        turn.answer(response, "error" if "error" in stats else stats.get("provider", ""), stats)
+    return response
+
+def _act_on(response: str, debate: DebateRun) -> None:
     try:
         # Clean up JSON if LLM added markdown blocks
         clean_json = re.search(r"\{.*\}", response, re.DOTALL).group(0)
         proposal = json.loads(clean_json)
         
         if proposal.get("need_new_agent"):
-            create_agent_proposal(proposal)
+            create_agent_proposal(proposal, debate)
+            debate.finish(f"proposed: {proposal.get('agent_name')}", str(proposal.get("reasoning", "")))
         else:
+            debate.finish("no new agent needed", str(proposal.get("reasoning", "")))
             print("✨ No new agent specializations identified at this time.")
             
     except Exception as e:
+        debate.finish("no usable proposal", str(e))
         print(f"❌ Failed to parse breeding proposal: {e}")
         print("Raw Response:", response)
 
-def enrich_agent_profile(proposal) -> str:
+def enrich_agent_profile(proposal, debate: DebateRun) -> str:
     """Enriches the proposed agent profile using the Prompt Specialist rules."""
     name = proposal["agent_name"]
     description = proposal["description"]
@@ -145,7 +159,7 @@ Provide ONLY the raw markdown content. Do NOT wrap it in markdown code blocks (e
 """
 
     try:
-        response, stats = query_llm(prompt, BREEDER_MODEL, system_prompt="You are a senior Prompt Engineer. Output only the raw markdown content.")
+        response = _ask(debate, "prompt-specialist", 2, prompt, "You are a senior Prompt Engineer. Output only the raw markdown content.")
         if response and not response.startswith("❌"):
             # Strip markdown block wraps if model generated them anyway
             content = response.strip()
@@ -161,7 +175,7 @@ Provide ONLY the raw markdown content. Do NOT wrap it in markdown code blocks (e
     
     return ""
 
-def create_agent_proposal(proposal):
+def create_agent_proposal(proposal, debate: DebateRun):
     """Creates a new agent file based on the proposal."""
     name = proposal["agent_name"]
     file_path = AGENTS_DIR / f"{name}.md"
@@ -171,7 +185,7 @@ def create_agent_proposal(proposal):
         return
         
     # Attempt to enrich via Prompt Specialist
-    content = enrich_agent_profile(proposal)
+    content = enrich_agent_profile(proposal, debate)
     
     if not content:
         print("  ⚠️ Using fallback baseline template...")

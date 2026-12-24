@@ -12,7 +12,7 @@ Runs in **dual mode** — MCP-over-Stdio for IDE integration + optional HTTP RES
   - **Jan** (OpenAI-compatible `/v1/chat/completions`)
   - **LM Studio** (OpenAI-compatible `/v1/chat/completions`)
 - **Smart Model Routing**: Scores prompt complexity (1–18), maps to tiers (L1–L4), matches against **all available models** across detected backends.
-- **Cloud Fallback**: Unknown models or high-tier tasks auto-routed to cloud provider (`antigravity`), never falling through to a dead local backend.
+- **Cloud Fallback**: When no local model can answer, the request goes to Claude Code (`claude -p`, the account signed in there). See "Cloud Fallback Behavior".
 - **Dual Mode**:
   - **MCP Mode** — Stdio-based MCP server for AI agent tool calls
   - **HTTP Mode** — OpenAI-compatible REST API (`/v1/chat/completions`, `/v1/models`, `/healthz`)
@@ -20,7 +20,7 @@ Runs in **dual mode** — MCP-over-Stdio for IDE integration + optional HTTP RES
   - **Caching**: In-memory + file-based under `.agent/tmp/llm_cache/`
   - **Token Saver**: Strips duplicate whitespace and redundant instructions
 - **Environment-Aware**: Auto-detects WSL (routes to Windows Ollama via gateway) and K8s
-- **No API Keys Required**: Local models are free; cloud fallback routes directly without storing credentials
+- **No API Keys Required**: Local models are free; the cloud fallback uses the sign-in of Claude Code, the broker stores no credentials
 
 ---
 
@@ -164,6 +164,10 @@ Start with `--http-port`:
 ./mcp-llm-broker --http-port 11436
 ```
 
+The server listens on `127.0.0.1` only. It has no authentication and can spend the usage of a signed-in Claude account,
+so it also refuses requests from web pages of other sites. `MCP_BROKER_HTTP_HOST` sets another address (`0.0.0.0` for all):
+then everyone who can reach the port can use that account.
+
 ### `GET /healthz`
 
 ```json
@@ -198,9 +202,10 @@ Fully OpenAI-compatible request/response. Supports:
 
 - **Auto-routing** (no `model` field) — selects best local model
 - **Model override** (`model: "Jan-v3.5-4B-Q4_K_XL"`) — routes to that specific model
-- **Unknown models** (`model: "gpt-4o"`) — routes to cloud fallback provider
+- **Unknown models** (`model: "gpt-4o"`) — routes to the cloud fallback provider, which answers with its own model
+- **Who answered** — `model` and the extra field `provider` of the response (`jan`, `lm-studio`, `claude-code`, `cache`, ...)
 - **Streaming** (`stream: true`) — SSE server-sent events
-- **CORS** — enabled on all endpoints
+- **Local web apps** — CORS for pages served from `localhost`; other origins are refused
 
 #### Request
 
@@ -236,13 +241,40 @@ Fully OpenAI-compatible request/response. Supports:
 
 ## Cloud Fallback Behavior
 
-When a model is **not found** on any local backend, the broker routes to the cloud fallback provider (`antigravity` by default).
+The cloud is the last resort. The order is: a local model configured for the tier, then any other running local chat
+model, then the provider in `hybrid_routing.cloud_fallback_provider` of `router_rules.json`: `claude-code` (default) or
+`antigravity`.
 
-| Scenario                          | Before Fix (v1.0)                 | Now (v1.1)                        |
-|-----------------------------------|-----------------------------------|-----------------------------------|
-| Unknown model (`gpt-4o`)          | Tried dead Ollama (`:11434`)      | Routes to `api.antigravity.io`    |
-| All backends down                 | Fell through to localhost Ollama  | Returns clear error with URL      |
-| `/v1/models` with Ollama down     | Showed only Ollama error          | Shows models from Jan/LM Studio   |
+| Scenario | Result |
+|---|---|
+| A local model runs, but is not configured for the tier or not in the rules at all | The local model answers |
+| No local backend serves a model, or every local call failed | The cloud fallback answers |
+| A model named in the request is not running locally | The cloud fallback answers with its L2 model; a Claude name (`opus`, `claude-...`) is passed on as is |
+| `call_agent`, or any other local-only request | An error: this work never goes to the cloud, also not to an Ollama `:cloud` model |
+| The budget in `watchdog_rules.json` is used up | An error for `antigravity`; local models and Claude Code still answer |
+
+### Claude Code as the fallback
+
+The broker runs `claude -p` with the prompt on stdin and returns its answer with the source `claude-code`.
+
+- **Needs** the `claude` command, signed in, on the machine and in the environment where the broker runs. It is looked
+  up on `PATH`, then in `~/.local/bin`. Inside WSL the
+  Windows installation (`claude.exe`) is tried when there is no Linux one. `MCP_BROKER_CLAUDE_BIN` names another path.
+- **The prompt leaves the machine** and counts against the usage of that account. When `ANTHROPIC_API_KEY` is set,
+  Claude Code bills that key instead of the subscription.
+- **It only answers.** Tools, hooks, plugins, MCP servers, `CLAUDE.md` and slash commands are off, the working directory
+  is empty, and `@path` in a prompt is not replaced by the content of the file.
+- **Models** per tier: `models.claude-code` in `router_rules.json`.
+- **No budget limit**: the subscription limits the usage. Each call is listed in `.agent/bus/telemetry.json` with its list
+  price, which does not count towards `total_cost_usd`.
+
+The macOS binary is built by hand (`make build-darwin`). Until it is rebuilt, Macs have no Claude Code fallback.
+
+### Finding local models
+
+All backends are asked at the same time, and each address has its own timeout (`timeouts.health_ms`). From WSL the broker
+tries `localhost` first, then the same port on the Windows host. There a closed port often does not answer at all; the
+separate timeouts keep one silent port from hiding the other backends.
 
 ---
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import tempfile
 import unittest
 import json
 import sys
@@ -18,6 +19,14 @@ except ImportError:
 import orchestration.agent_arena as agent_arena
 
 class TestAgentArena(unittest.TestCase):
+    def setUp(self):
+        # Debates record their progress on the bus: keep it out of the real one
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patcher = patch("context.debate_events.DEBATES_DIR", Path(tmp.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_conduct_debate(self):
         session_id = "test_session"
         role = "developer"

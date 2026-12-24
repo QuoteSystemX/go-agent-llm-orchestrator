@@ -7,6 +7,7 @@ const (
 	ProviderLMStudio    = "lm-studio"
 	ProviderLlamaCpp    = "llamacpp"
 	ProviderAntigravity = "antigravity"
+	ProviderClaudeCode  = "claude-code"
 )
 
 // Default service URLs and ports

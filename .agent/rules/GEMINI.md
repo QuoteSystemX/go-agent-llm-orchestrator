@@ -97,7 +97,7 @@ A response about code changes follows the structure: Header, Goal, Implementatio
 1. **Call the Router**: Run `./bin/mcp-llm-broker -tool get_routing_decision -args '{"task_description": "<task_description>"}'`.
 2. **Respect the Decision**:
    - If `provider == "ollama"`, use `ollama_agent.py` with local models.
-   - If `provider == "antigravity"`, use built-in cloud agents (fallback only).
+   - If `provider` is `claude-code` or `antigravity`, use built-in cloud agents (fallback only).
 3. **Context Bus Check**: Check `.agent/bus/` for recent `routing_event` objects.
 
 ### 🔴 ENFORCEMENT: Ollama is PRIMARY, Cloud is FALLBACK only

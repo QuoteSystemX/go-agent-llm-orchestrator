@@ -23,16 +23,17 @@ for _domain in ["health", "context", "delivery", "orchestration", "analysis", "m
 try:
     from lib.paths import REPO_ROOT
     from lib.common import get_timestamp
-    from context import bus_manager
+    from context import bus_manager, debate_events
 except ImportError:
     sys.path.append(str(_SCRIPTS_DIR.parent))
     from lib.paths import REPO_ROOT
     from lib.common import get_timestamp
-    from context import bus_manager
+    from context import bus_manager, debate_events
 
 BUS_OUTPUTS = REPO_ROOT / ".agent" / "bus" / "outputs"
 CHECKLIST = _SCRIPTS_DIR / "dev" / "checklist.py"
 INCIDENTS_LOG = REPO_ROOT / ".agent" / "logs" / "incidents.jsonl"
+AGENT_TIMEOUT = 30.0
 _PROCESSED_REPAIRS: set[str] = set()
 
 
@@ -175,8 +176,22 @@ def _scan_repair_files() -> list[dict]:
 
 # ── Core pipeline ─────────────────────────────────────────────────────────────
 
+def _ask_agent(debate, agent: str, round_num: int, key: str) -> dict | None:
+    """Wait for an agent's object on the bus and record the wait as its turn."""
+    with debate.turn(agent, round_num) as turn:
+        obj = _poll_bus(key, timeout=AGENT_TIMEOUT)
+        if obj and obj.get("author") != "war_room_manager":  # its own default fix of an earlier attempt is no answer
+            turn.answer(json.dumps(obj.get("content", obj), ensure_ascii=False, indent=2, default=str), "bus")
+        else:
+            turn.answer(f"No {key} from the agent on the bus, going on without it.", "no-answer")
+    return obj
+
+
 def manage_war_room(incident_id: str) -> None:
-    """Full autonomous recovery pipeline for one incident."""
+    """Full autonomous recovery pipeline for one incident.
+
+    Its progress is also recorded on the bus (context/debate_events.py).
+    """
     print(f"\n🎖  War Room: managing incident {incident_id}...")
 
     incident = bus_manager.wait_for_object(incident_id, timeout=2)
@@ -184,6 +199,14 @@ def manage_war_room(incident_id: str) -> None:
         print(f"❌ Incident {incident_id} not found on bus.")
         return
 
+    error = str(incident["content"].get("stderr", "N/A"))
+    with debate_events.DebateRun(
+        "war-room-manager", f"{incident_id}: {error[:200]}", ("debugger", "test-engineer", "git-ops")
+    ) as debate:
+        _recover(incident_id, error, debate)
+
+
+def _recover(incident_id: str, error: str, debate) -> None:
     # 1. Spawn Debugger agent task
     print("🎖  Requesting Root Cause Analysis from Debugger...")
     bus_manager.push(
@@ -191,7 +214,7 @@ def manage_war_room(incident_id: str) -> None:
         json.dumps({
             "agent": "debugger",
             "instruction": (
-                f"Analyze incident {incident_id}. Error: {incident['content'].get('stderr', 'N/A')}. "
+                f"Analyze incident {incident_id}. Error: {error}. "
                 "In your diagnosis object, include a `root_cause_signature` field: a short "
                 "kebab-case tag identifying the underlying root cause (not the symptom), e.g. "
                 "'missing-timeout-default' or 'unhandled-nil-pointer' — this is used to detect "
@@ -204,7 +227,7 @@ def manage_war_room(incident_id: str) -> None:
     )
 
     # 2. Wait for Debugger diagnosis (real poll, not sleep)
-    diagnosis = _poll_bus(f"diagnosis_{incident_id}", timeout=30)
+    diagnosis = _ask_agent(debate, "debugger", 1, f"diagnosis_{incident_id}")
     if not diagnosis:
         print("⚠️  Debugger did not respond in time — proceeding with raw error context.")
 
@@ -221,7 +244,8 @@ def manage_war_room(incident_id: str) -> None:
     )
 
     # 4. Wait for proposed fix
-    fix_proposal = _poll_bus(f"fix_{incident_id}", timeout=30)
+    fix_proposal = _ask_agent(debate, "test-engineer", 2, f"fix_{incident_id}")
+    by_agent = bool(fix_proposal) and fix_proposal.get("author") != "war_room_manager"
     proposed_fix = fix_proposal or {
         "incident_ref": incident_id,
         "branch_name": f"fix/inc-{incident_id}",
@@ -236,7 +260,10 @@ def manage_war_room(incident_id: str) -> None:
 
     # 5. Git-Ops pipeline (writes the durable incident record itself, staged
     # into the same commit as the fix — see _activate_git_ops)
-    _activate_git_ops(incident_id, diagnosis, proposed_fix)
+    with debate.turn("git-ops", 3) as turn:
+        result = _activate_git_ops(incident_id, diagnosis, proposed_fix)
+        turn.answer(f"{result['status']} on branch {result['branch']}", "program")
+    debate.finish(result["status"], f"Branch {result['branch']}" + ("" if by_agent else "; no agent proposed a fix"))
 
 
 def _activate_git_ops(incident_id: str, diagnosis: dict | None, fix: dict) -> dict:

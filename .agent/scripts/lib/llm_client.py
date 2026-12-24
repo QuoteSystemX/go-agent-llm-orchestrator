@@ -11,6 +11,13 @@ logger = logging.getLogger("llm_client")
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.append(str(REPO_ROOT / ".agent" / "scripts"))
 
+# The broker's HTTP server answers a failed call with status 200 and a message for
+# chat users in place of the model's answer (formatErrorMessageForClient in Go).
+BROKER_ERROR_PREFIX = "⚠️ **[mcp-llm-broker Error]**"
+
+# Above the broker's own limit of 300 s: giving up earlier would repeat a slow, paid call.
+HTTP_TIMEOUT_S = 310
+
 def call_mcp_broker(tool_name: str, arguments: dict) -> dict:
     """Helper to run bin/mcp-llm-broker and invoke a tool using CLI mode."""
     broker_bin = REPO_ROOT / "bin" / "mcp-llm-broker"
@@ -70,25 +77,33 @@ def query_llm_http(prompt: str, model: str, system_prompt: Optional[str] = None,
     
     start = time.time()
     try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
+        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_S) as resp:
             res = json.loads(resp.read().decode())
             elapsed = time.time() - start
             choices = res.get("choices", [])
             content = ""
             if choices:
                 content = choices[0].get("message", {}).get("content", "")
+            if content.startswith(BROKER_ERROR_PREFIX):
+                raise RuntimeError(content)
             usage = res.get("usage", {})
             stats = {
                 "elapsed_seconds": elapsed,
                 "tps": usage.get("completion_tokens", 0) / elapsed if elapsed > 0 else 0,
-                "model": model
+                "model": res.get("model") or model
             }
+            if res.get("provider"):
+                stats["provider"] = res["provider"]
             return content, stats
     except Exception as e:
         return f"❌ HTTP Query error: {e}", {"error": str(e)}
 
 def query_llm(prompt: str, model: str, system_prompt: Optional[str] = None, format_json: bool = False) -> Tuple[str, Dict[str, Any]]:
-    """Unified LLM query interface routing through Go mcp-llm-broker (HTTP first, fallback to CLI)."""
+    """Unified LLM query interface routing through Go mcp-llm-broker (HTTP first, fallback to CLI).
+
+    `stats["model"]` and `stats["provider"]` name who answered: it can be another model than
+    the requested one, also a cloud one, when that model does not run locally.
+    """
     if is_http_broker_alive():
         content, stats = query_llm_http(prompt, model, system_prompt, format_json)
         if "error" not in stats:
@@ -104,7 +119,11 @@ def query_llm(prompt: str, model: str, system_prompt: Optional[str] = None, form
             args["system_prompt"] = system_prompt
             
         res = call_mcp_broker("execute_prompt", args)
-        return res.get("response", ""), res.get("stats", {})
+        stats = dict(res.get("stats") or {})
+        stats["model"] = res.get("model") or model
+        if res.get("source"):
+            stats["provider"] = res["source"]
+        return res.get("response", ""), stats
     except Exception as e:
         return f"❌ Error querying LLM: {e}", {"error": str(e)}
 
@@ -119,7 +138,7 @@ def query_llm_safe(
     if is_http_broker_alive():
         content, stats = query_llm_http(prompt, model or default_model, system_prompt, format_json)
         if "error" not in stats:
-            return content, "http-broker", stats
+            return content, stats.get("provider", "http-broker"), stats
             
     difficulty_hint = prompt[:300]
     try:

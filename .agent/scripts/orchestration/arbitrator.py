@@ -13,7 +13,9 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS_DIR = REPO_ROOT / ".agent" / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
+from lib.common import print_json
 from lib.llm_client import query_llm_safe
+from context.debate_events import DebateRun
 from orchestration.dna_utils import load_dna, build_dna_context, build_dna_block, apply_dna_to_confidence
 
 logger = logging.getLogger("arbitrator")
@@ -23,6 +25,8 @@ try:
     from context import bus_manager  # type: ignore
 except Exception:
     bus_manager = None  # type: ignore
+
+ROLES = ("challenger (red team)", "proposer", "arbitrator")
 
 EXT_TO_CONCEPTS = {
     ".go": "go",
@@ -155,10 +159,25 @@ def _check_syntax_offline() -> tuple[bool, list[str]]:
 
 
 def run_consensus(plan_id: str, plan_text: str = "") -> dict:
-    """Run 3-round debate: Proposer -> Challenger -> Judge."""
+    """Run 3-round debate: Challenger -> Proposer -> Judge.
+
+    Each turn is also recorded on the bus while it runs (context/debate_events.py).
+    """
     if not plan_text:
         plan_text = _load_plan(plan_id)
 
+    first_line = next((line.strip("# ") for line in plan_text.splitlines() if line.strip("# ")), "")
+    with DebateRun("council-of-sages", f"{plan_id}: {first_line[:200]}", ROLES) as debate:
+        verdict = _debate(plan_id, plan_text, debate)
+        debate.finish(
+            str(verdict.get("status", "")),
+            str(verdict.get("summary", "")),
+            confidence=verdict.get("confidence"),
+        )
+    return verdict
+
+
+def _debate(plan_id: str, plan_text: str, debate: DebateRun) -> dict:
     print("=== Arbitrator: Starting consensus for plan '%s' ===" % plan_id)
 
     # Dynamic Expert Selection using agent_auctioneer.py
@@ -218,11 +237,13 @@ def run_consensus(plan_id: str, plan_text: str = "") -> dict:
     if expert_rules:
         challenger_sys += f"\n\nIn addition, you must audit against these domain-expert rules:\n{expert_rules}"
 
-    resp_chal, src_chal, _ = query_llm_safe(
-        prompt="Critique the following architectural plan with maximum severity.\n\nPlan:\n" + plan_text,
-        system_prompt=challenger_sys,
-        format_json=True
-    )
+    with debate.turn(ROLES[0], 1) as turn:
+        resp_chal, src_chal, stats = query_llm_safe(
+            prompt="Critique the following architectural plan with maximum severity.\n\nPlan:\n" + plan_text,
+            system_prompt=challenger_sys,
+            format_json=True
+        )
+        turn.answer(resp_chal, src_chal, stats)
     print("(via %s)" % src_chal)
     
     is_offline = (src_chal == "stub") and ("LLM Unavailable" in resp_chal or not _extract_json_block(resp_chal).strip().startswith("{"))
@@ -283,14 +304,16 @@ def run_consensus(plan_id: str, plan_text: str = "") -> dict:
     prompt_prop = (
         "Defend the following architectural plan by responding to each point in the critiques JSON.\n\n"
         f"Plan:\n{plan_text}\n\n"
-        f"Critiques:\n{json.dumps(crit_list.to_dict(), indent=2)}"
+        f"Critiques:\n{json.dumps(crit_list.to_dict(), indent=2, ensure_ascii=False)}"
     )
 
-    resp_prop, src_prop, _ = query_llm_safe(
-        prompt=prompt_prop,
-        system_prompt=proposer_sys,
-        format_json=True
-    )
+    with debate.turn("proposer", 2) as turn:
+        resp_prop, src_prop, stats = query_llm_safe(
+            prompt=prompt_prop,
+            system_prompt=proposer_sys,
+            format_json=True
+        )
+        turn.answer(resp_prop, src_prop, stats)
     print("(via %s)" % src_prop)
 
     # Safely parse Proposer output
@@ -325,8 +348,8 @@ def run_consensus(plan_id: str, plan_text: str = "") -> dict:
         "Review the structured debate and issue a final structured verdict.\n\n"
         f"Plan: {plan_text}\n\n"
         f"User DNA:\n{dna_context}\n\n"
-        f"CRITIQUES (Challenger):\n{json.dumps(crit_list.to_dict(), indent=2)}\n\n"
-        f"RESOLUTIONS (Proposer):\n{json.dumps(verd_list.to_dict(), indent=2)}\n\n"
+        f"CRITIQUES (Challenger):\n{json.dumps(crit_list.to_dict(), indent=2, ensure_ascii=False)}\n\n"
+        f"RESOLUTIONS (Proposer):\n{json.dumps(verd_list.to_dict(), indent=2, ensure_ascii=False)}\n\n"
         "Output ONLY valid JSON with these exact keys:\n"
         "  - status: 'approved' | 'rejected' | 'conditional'\n"
         "  - conditions: list of strings (if conditional)\n"
@@ -335,11 +358,13 @@ def run_consensus(plan_id: str, plan_text: str = "") -> dict:
         "  - summary: string (1-2 sentences)"
     )
     
-    resp_judge, src_judge, _ = query_llm_safe(
-        prompt=judge_prompt,
-        system_prompt=build_dna_block(dna, "ARBITRATOR"),
-        format_json=True
-    )
+    with debate.turn("arbitrator", 3) as turn:
+        resp_judge, src_judge, stats = query_llm_safe(
+            prompt=judge_prompt,
+            system_prompt=build_dna_block(dna, "ARBITRATOR"),
+            format_json=True
+        )
+        turn.answer(resp_judge, src_judge, stats)
     print("(via %s)" % src_judge)
 
     verdict = _parse_verdict(resp_judge, plan_id)
@@ -375,7 +400,7 @@ def _load_plan(plan_id: str) -> str:
     if bus_file.exists():
         try:
             data = json.loads(bus_file.read_text())
-            return data.get("text", data.get("plan", json.dumps(data)))
+            return data.get("text", data.get("plan", json.dumps(data, ensure_ascii=False)))
         except Exception as e:
             logger.warning("Failed to parse plan from bus file %s: %s", bus_file, e)
     for md_file in REPO_ROOT.glob("*.md"):
@@ -449,4 +474,5 @@ if __name__ == "__main__":
     parser.add_argument("--plan-text", help="Plan text", default="")
     args = parser.parse_args()
     result = run_consensus(args.plan_id, args.plan_text)
-    print("\n%s" % json.dumps(result, indent=2))
+    print()
+    print_json(result)

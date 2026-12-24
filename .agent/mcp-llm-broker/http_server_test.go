@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -104,7 +105,7 @@ func TestHealthz(t *testing.T) {
 	req := httptest.NewRequest("GET", "/healthz", nil)
 	w := httptest.NewRecorder()
 
-	handler := corsMiddleware(http.HandlerFunc(srv.handleHealthz))
+	handler := http.HandlerFunc(srv.handleHealthz)
 	handler.ServeHTTP(w, req)
 
 	if w.Code != http.StatusOK {
@@ -141,7 +142,7 @@ func TestHealthzDegraded(t *testing.T) {
 	req := httptest.NewRequest("GET", "/healthz", nil)
 	w := httptest.NewRecorder()
 
-	handler := corsMiddleware(http.HandlerFunc(srv.handleHealthz))
+	handler := http.HandlerFunc(srv.handleHealthz)
 	handler.ServeHTTP(w, req)
 
 	var resp map[string]any
@@ -158,7 +159,7 @@ func TestHealthzMethodNotAllowed(t *testing.T) {
 	srv := setupTestServer(t)
 	req := httptest.NewRequest("POST", "/healthz", nil)
 	w := httptest.NewRecorder()
-	handler := corsMiddleware(http.HandlerFunc(srv.handleHealthz))
+	handler := http.HandlerFunc(srv.handleHealthz)
 	handler.ServeHTTP(w, req)
 
 	if w.Code != http.StatusMethodNotAllowed {
@@ -174,7 +175,7 @@ func TestChatCompletionsBadMethod(t *testing.T) {
 	srv := setupTestServer(t)
 	req := httptest.NewRequest("GET", "/v1/chat/completions", nil)
 	w := httptest.NewRecorder()
-	handler := corsMiddleware(http.HandlerFunc(srv.handleChatCompletions))
+	handler := http.HandlerFunc(srv.handleChatCompletions)
 	handler.ServeHTTP(w, req)
 
 	if w.Code != http.StatusMethodNotAllowed {
@@ -187,7 +188,7 @@ func TestChatCompletionsInvalidJSON(t *testing.T) {
 	req := httptest.NewRequest("POST", "/v1/chat/completions",
 		strings.NewReader(`not-json`))
 	w := httptest.NewRecorder()
-	handler := corsMiddleware(http.HandlerFunc(srv.handleChatCompletions))
+	handler := http.HandlerFunc(srv.handleChatCompletions)
 	handler.ServeHTTP(w, req)
 
 	if w.Code != http.StatusBadRequest {
@@ -209,7 +210,7 @@ func TestChatCompletionsNoUserMessage(t *testing.T) {
 	req := httptest.NewRequest("POST", "/v1/chat/completions",
 		strings.NewReader(body))
 	w := httptest.NewRecorder()
-	handler := corsMiddleware(http.HandlerFunc(srv.handleChatCompletions))
+	handler := http.HandlerFunc(srv.handleChatCompletions)
 	handler.ServeHTTP(w, req)
 
 	if w.Code != http.StatusBadRequest {
@@ -221,34 +222,53 @@ func TestChatCompletionsNoUserMessage(t *testing.T) {
 // CORS middleware
 // ---------------------------------------------------------------------------
 
-func TestCORSOptions(t *testing.T) {
-	handler := corsMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
+func TestHTTPServer_RefusesOtherSitesAndHosts(t *testing.T) {
+	for _, tc := range []struct {
+		name, listen, host, origin string
+		want                       int
+	}{
+		{"program on this machine", "", "localhost:11436", "", http.StatusOK},
+		{"by address", "", "127.0.0.1:11436", "", http.StatusOK},
+		{"IPv6", "", "[::1]:11436", "", http.StatusOK},
+		{"local web app", "", "localhost:11436", "http://localhost:3000", http.StatusOK},
+		{"web page", "", "localhost:11436", "https://evil.example", http.StatusForbidden},
+		{"sandboxed page", "", "localhost:11436", "null", http.StatusForbidden},
+		{"look-alike origin", "", "localhost:11436", "http://localhost.evil.example", http.StatusForbidden},
+		{"DNS rebinding", "", "evil.example:11436", "", http.StatusForbidden},
+		{"opened to the network", "0.0.0.0", "192.0.2.2:11436", "", http.StatusOK},
+		{"web page, opened to the network", "0.0.0.0", "192.0.2.2:11436", "https://evil.example", http.StatusForbidden},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(httpHostEnv, tc.listen)
+			srv := (&BrokerServer{}).createHTTPServer(11436)
+			for _, method := range []string{http.MethodGet, http.MethodOptions} {
+				req := httptest.NewRequest(method, "/healthz", nil)
+				req.Host = tc.host
+				if tc.origin != "" {
+					req.Header.Set("Origin", tc.origin)
+				}
+				w := httptest.NewRecorder()
+				srv.Handler.ServeHTTP(w, req)
 
-	req := httptest.NewRequest("OPTIONS", "/v1/chat/completions", nil)
-	w := httptest.NewRecorder()
-	handler.ServeHTTP(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("expected 200 for OPTIONS, got %d", w.Code)
-	}
-	if h := w.Header().Get("Access-Control-Allow-Origin"); h != "*" {
-		t.Errorf("expected CORS origin *, got %q", h)
+				if w.Code != tc.want {
+					t.Errorf("%s: status %d, want %d", method, w.Code, tc.want)
+				}
+				wantCORS := ""
+				if tc.want == http.StatusOK {
+					wantCORS = tc.origin
+				}
+				if got := w.Header().Get("Access-Control-Allow-Origin"); got != wantCORS {
+					t.Errorf("%s: Access-Control-Allow-Origin %q, want %q", method, got, wantCORS)
+				}
+			}
+		})
 	}
 }
 
-func TestCORSHeaders(t *testing.T) {
-	handler := corsMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-
-	req := httptest.NewRequest("GET", "/healthz", nil)
-	w := httptest.NewRecorder()
-	handler.ServeHTTP(w, req)
-
-	if h := w.Header().Get("Access-Control-Allow-Origin"); h != "*" {
-		t.Errorf("expected CORS header, got %q", h)
+func TestHTTPServer_ListensOnLoopbackByDefault(t *testing.T) {
+	t.Setenv(httpHostEnv, "")
+	if got := (&BrokerServer{}).createHTTPServer(11436).Addr; got != "127.0.0.1:11436" {
+		t.Errorf("Addr = %q", got)
 	}
 }
 
@@ -318,7 +338,7 @@ func TestHealthzViaHTTPServer(t *testing.T) {
 	// Create a test HTTP server wrapping the handler
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", srv.handleHealthz)
-	handler := corsMiddleware(mux)
+	handler := mux
 
 	ts := httptest.NewServer(handler)
 	defer ts.Close()
@@ -728,7 +748,7 @@ func TestListModelsViaHTTPServer(t *testing.T) {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/models", srv.handleListModels)
-	handler := corsMiddleware(mux)
+	handler := mux
 
 	ts := httptest.NewServer(handler)
 	defer ts.Close()
@@ -754,5 +774,14 @@ func TestListModelsViaHTTPServer(t *testing.T) {
 	t.Logf("models found: %d", len(listResp.Data))
 	for _, m := range listResp.Data {
 		t.Logf("  - %s (owned by: %s)", m.ID, m.OwnedBy)
+	}
+}
+
+// scripts/lib/llm_client.py recognises a failed call by this opening of the text,
+// which the HTTP API returns with status 200.
+func TestFormatErrorMessageForClientKeepsMarker(t *testing.T) {
+	const marker = "⚠️ **[mcp-llm-broker Error]**"
+	if got := formatErrorMessageForClient(errors.New("boom")); !strings.HasPrefix(got, marker) {
+		t.Fatalf("message starts with %q, want %q", got[:min(len(got), 60)], marker)
 	}
 }

@@ -7,9 +7,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -110,13 +113,16 @@ func (m *ChatMessage) UnmarshalJSON(data []byte) error {
 }
 
 type ChatCompletionResponse struct {
-	ID      string           `json:"id"`
-	Object  string           `json:"object"`
-	Created int64            `json:"created"`
-	Model   string           `json:"model"`
-	Choices []ResponseChoice `json:"choices"`
-	Usage   *ResponseUsage   `json:"usage,omitempty"`
-	Error   *ResponseError   `json:"error,omitempty"`
+	ID      string `json:"id"`
+	Object  string `json:"object"`
+	Created int64  `json:"created"`
+	Model   string `json:"model"`
+	// Provider says who answered: a local backend, the cloud fallback or a cache.
+	// It is not part of the OpenAI format.
+	Provider string           `json:"provider,omitempty"`
+	Choices  []ResponseChoice `json:"choices"`
+	Usage    *ResponseUsage   `json:"usage,omitempty"`
+	Error    *ResponseError   `json:"error,omitempty"`
 }
 
 type ResponseChoice struct {
@@ -204,10 +210,11 @@ func extractPromptFromMessages(messages []ChatMessage) (prompt, systemPrompt str
 func buildChatCompletionResponse(result *ExecutionResult, usage ResponseUsage) *ChatCompletionResponse {
 	now := time.Now()
 	return &ChatCompletionResponse{
-		ID:      fmt.Sprintf("chatcmpl-%d", now.UnixNano()),
-		Object:  "chat.completion",
-		Created: now.Unix(),
-		Model:   result.Model,
+		ID:       fmt.Sprintf("chatcmpl-%d", now.UnixNano()),
+		Object:   "chat.completion",
+		Created:  now.Unix(),
+		Model:    result.Model,
+		Provider: result.Source,
 		Choices: []ResponseChoice{{
 			Index:        0,
 			Message:      ResponseMessage{Role: "assistant", Content: result.Response},
@@ -342,7 +349,6 @@ func (b *BrokerServer) handleStreamingChat(w http.ResponseWriter, ctx context.Co
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
 
 	idBase := fmt.Sprintf("chatcmpl-%d", time.Now().UnixNano())
 	roleSent := false
@@ -1119,22 +1125,6 @@ func stripThinkBlocks(s string) string {
 	return strings.TrimSpace(s)
 }
 
-// fetchModelsWithWSLFallback tries the given URL first, then falls back to WSL gateway.
-func (b *BrokerServer) fetchModelsWithWSLFallback(ctx context.Context, localURL, port string, env EnvironmentInfo) ([]string, string, error) {
-	models, err := b.fetchOpenAICompatibleModels(ctx, localURL)
-	if err == nil {
-		return models, localURL, nil
-	}
-	if env.IsWSL && env.WSLGateway != "" {
-		wslURL := fmt.Sprintf("http://%s:%s", env.WSLGateway, port)
-		models, err = b.fetchOpenAICompatibleModels(ctx, wslURL)
-		if err == nil {
-			return models, wslURL, nil
-		}
-	}
-	return nil, localURL, err
-}
-
 // handleListModels implements GET /v1/models.
 func (b *BrokerServer) handleListModels(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" {
@@ -1142,34 +1132,15 @@ func (b *BrokerServer) handleListModels(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	listCtx, cancel := context.WithTimeout(r.Context(), 1*time.Second)
-	defer cancel()
-
-	env := b.detectEnv()
+	rules, err := b.loadRules()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[WARN] http-server: listing models without routing rules: %v\n", err)
+	}
 	var models []ModelObject
-
-	// Ollama
-	ollamaURL := b.getOllamaURL(env)
-	if ollamaModels, err := b.fetchOllamaModels(listCtx, ollamaURL); err == nil {
-		for _, m := range ollamaModels {
-			models = append(models, ModelObject{ID: m, Object: "model", OwnedBy: "ollama"})
+	for _, backend := range b.discoverLocalBackends(r.Context(), b.detectEnv(), rules) {
+		for _, m := range backend.Models {
+			models = append(models, ModelObject{ID: m, Object: "model", OwnedBy: backend.Provider})
 		}
-	}
-
-	// Jan (with WSL gateway fallback)
-	if janModels, janURL, err := b.fetchModelsWithWSLFallback(listCtx, DefaultJanURL, "1337", env); err == nil {
-		for _, m := range janModels {
-			models = append(models, ModelObject{ID: m, Object: "model", OwnedBy: "jan"})
-		}
-		_ = janURL // used for logging if needed
-	}
-
-	// LM Studio (with WSL gateway fallback)
-	if lmsModels, lmsURL, err := b.fetchModelsWithWSLFallback(listCtx, DefaultLMStudioURL, "1234", env); err == nil {
-		for _, m := range lmsModels {
-			models = append(models, ModelObject{ID: m, Object: "model", OwnedBy: "lm-studio"})
-		}
-		_ = lmsURL
 	}
 
 	// Always prepend "auto" as the first model for dynamic routing
@@ -1257,9 +1228,10 @@ func (b *BrokerServer) createHTTPServer(port int) *http.Server {
 	mux.HandleFunc("/v1/models", b.handleListModels)
 	mux.HandleFunc("/healthz", b.handleHealthz)
 
+	host := httpListenHost()
 	return &http.Server{
-		Addr:         fmt.Sprintf(":%d", port),
-		Handler:      corsMiddleware(mux),
+		Addr:         net.JoinHostPort(host, strconv.Itoa(port)),
+		Handler:      localOnlyMiddleware(host, mux),
 		ReadTimeout:  30 * time.Second,
 		WriteTimeout: 310 * time.Second, // slightly above LLM timeout
 	}
@@ -1269,13 +1241,55 @@ func (b *BrokerServer) createHTTPServer(port int) *http.Server {
 // Middleware
 // ---------------------------------------------------------------------------
 
-func corsMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+// httpHostEnv names the address the HTTP server listens on when loopback is not enough.
+const httpHostEnv = "MCP_BROKER_HTTP_HOST"
 
-		if r.Method == "OPTIONS" {
+func httpListenHost() string {
+	if host := os.Getenv(httpHostEnv); host != "" {
+		return host
+	}
+	return "127.0.0.1"
+}
+
+// isLoopbackHost reports whether a host name, without port, means this machine.
+func isLoopbackHost(host string) bool {
+	host = strings.ToLower(strings.Trim(host, "[]"))
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// localOnlyMiddleware keeps web pages away from the API, which has no authentication and can
+// spend the usage of a signed-in Claude account. A browser names the page in Origin, and a
+// page that points its own domain at 127.0.0.1 (DNS rebinding) shows in Host.
+func localOnlyMiddleware(listenHost string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isLoopbackHost(listenHost) {
+			host := r.Host
+			if h, _, err := net.SplitHostPort(host); err == nil {
+				host = h
+			}
+			if !isLoopbackHost(host) {
+				writeJSON(w, http.StatusForbidden, buildErrorResponse(403, "host not allowed: "+host))
+				return
+			}
+		}
+
+		if origin := r.Header.Get("Origin"); origin != "" {
+			u, err := url.Parse(origin)
+			if err != nil || !isLoopbackHost(u.Hostname()) {
+				writeJSON(w, http.StatusForbidden, buildErrorResponse(403, "origin not allowed: "+origin))
+				return
+			}
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Add("Vary", "Origin")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		}
+
+		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusOK)
 			return
 		}

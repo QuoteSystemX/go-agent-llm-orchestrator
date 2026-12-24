@@ -5,13 +5,15 @@ Runs structured multi-round debates between candidate agents using LLM calls.
 Falls back to stub text when LLM is unavailable (Ollama offline, etc.).
 """
 
-import json
 import sys
 import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / ".agent" / "scripts"))
+
+from context.debate_events import DebateRun
+from lib.common import print_json
 
 JUDGE_AGENT = "project-planner"
 NUM_ROUNDS = 2
@@ -25,10 +27,10 @@ def _generate_argument(
     round_num: int,
     prior_rounds: list,
     role: str,
-) -> tuple[str, str]:
+) -> tuple[str, str, dict]:
     """Generate one debate argument via LLM.
 
-    Returns (argument_text, source) where source is 'ollama'|'cloud'|'stub'.
+    Returns (argument_text, source, stats) where source is 'ollama'|'cloud'|'stub'.
     """
     prior_context = ""
     if prior_rounds:
@@ -50,10 +52,10 @@ def _generate_argument(
 
     try:
         from lib.llm_client import query_llm_safe  # type: ignore
-        response, source, _ = query_llm_safe(prompt, default_model="auto")
+        response, source, stats = query_llm_safe(prompt, default_model="auto")
         text = response.strip() if response else ""
         if text:
-            return text, source
+            return text, source, stats
     except Exception:
         pass
 
@@ -62,11 +64,15 @@ def _generate_argument(
         f"[stub] {candidate} proposes a systematic approach to '{subtask}' "
         f"in round {round_num}, emphasising correctness and maintainability.",
         "stub",
+        {},
     )
 
 
-def _judge_debate(role: str, subtask: str, rounds: list, candidates: list) -> str:
-    """Ask LLM to pick a winner based on all debate rounds."""
+def _judge_debate(role: str, subtask: str, rounds: list, candidates: list) -> tuple[str, str, dict]:
+    """Ask LLM to pick a winner based on all debate rounds.
+
+    Returns (winner, source, stats); source is 'fallback' when no judge named a candidate.
+    """
     debate_text = ""
     for r in rounds:
         debate_text += f"\n--- Round {r['round']} ---\n"
@@ -85,15 +91,15 @@ def _judge_debate(role: str, subtask: str, rounds: list, candidates: list) -> st
 
     try:
         from lib.llm_client import query_llm_safe  # type: ignore
-        response, _, _ = query_llm_safe(prompt, default_model="auto")
+        response, source, stats = query_llm_safe(prompt, default_model="auto")
         winner = response.strip().split("\n")[0].strip()
         if winner in candidates:
-            return winner
+            return winner, source, stats
     except Exception:
         pass
 
     # Fallback: first candidate
-    return candidates[0] if candidates else JUDGE_AGENT
+    return (candidates[0] if candidates else JUDGE_AGENT), "fallback", {}
 
 
 def conduct_debate(session_id: str, role: str, candidates: list, subtask: str) -> dict:
@@ -101,7 +107,15 @@ def conduct_debate(session_id: str, role: str, candidates: list, subtask: str) -
 
     Returns a report dict with rounds, winner, and metadata.
     Falls back to stub responses when LLM is unavailable.
+    Each turn is also recorded on the bus while it runs (context/debate_events.py).
     """
+    with DebateRun("agent-arena", f"{role}: {subtask}", [*candidates, JUDGE_AGENT]) as debate:
+        report = _debate(session_id, role, candidates, subtask, debate)
+        debate.finish(report["winner"], session_id=session_id)
+    return report
+
+
+def _debate(session_id: str, role: str, candidates: list, subtask: str, debate: DebateRun) -> dict:
     start_time = time.time()
     rounds = []
     sources: list[str] = []
@@ -112,13 +126,17 @@ def conduct_debate(session_id: str, role: str, candidates: list, subtask: str) -
 
         arguments = {}
         for c in candidates:
-            text, source = _generate_argument(c, subtask, i + 1, rounds, role)
+            with debate.turn(c, i + 1) as turn:
+                text, source, stats = _generate_argument(c, subtask, i + 1, rounds, role)
+                turn.answer(text, source, stats)
             arguments[c] = text
             sources.append(source)
 
         rounds.append({"round": i + 1, "arguments": arguments})
 
-    winner = _judge_debate(role, subtask, rounds, list(candidates))
+    with debate.turn(JUDGE_AGENT, len(rounds) + 1) as turn:
+        winner, judge_source, stats = _judge_debate(role, subtask, rounds, list(candidates))
+        turn.answer(winner, judge_source, stats)
     elapsed = round(time.time() - start_time, 2)
 
     # Determine overall source quality
@@ -164,4 +182,4 @@ if __name__ == "__main__":
     candidates = sys.argv[4].split(",")
 
     report = conduct_debate(session_id, role, candidates, subtask)
-    print(json.dumps(report, indent=2))
+    print_json(report)
