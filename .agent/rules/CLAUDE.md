@@ -88,6 +88,7 @@ and by hand. It pushes directly to every repo in `.github/distribution.yml`:
   the targets' own root `CLAUDE.md` stays theirs.
 - Generated `.claude/{agents,commands}` and `.opencode/agents`, and the hand-written `.claude/workflows/*.js` (none now), also with `--delete`.
 - `.claude/skills/debate-pane` (the debate pane) without its tests; the rest of `.claude/skills` stays the target's own.
+  A target that ignores the folder in `.gitignore` gets it only when marked `force_pane: true` in `distribution.yml`.
 - `.claude/settings.json` stays the target's own; the sync only removes `"agent": "orchestrator"` from it.
 - `CLAUDE.md` (from the template) only where the target has none. It also provisions some binaries, a workflow and MCP config.
 
