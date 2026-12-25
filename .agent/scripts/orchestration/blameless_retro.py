@@ -55,6 +55,8 @@ except ImportError:
     from lib.llm_client import call_mcp_broker
     from context.debate_events import DebateRun
 
+from lib.wiki_page import link_in_index
+
 INCIDENTS_LOG = REPO_ROOT / ".agent" / "logs" / "incidents.jsonl"
 # NOT under .agent/logs/ — that whole directory is gitignored, but this state
 # must survive a fresh CI checkout each week for the idempotency check below
@@ -154,7 +156,10 @@ def redact_blameless(text: str) -> str:
     redacted = re.sub(r"[\w.+-]+@[\w-]+\.[\w.-]+", "[author]", redacted)
     redacted = re.sub(r"^Co-Authored-By:.*$", "[author]", redacted, flags=re.MULTILINE)
 
-    return redacted
+    # "[PR 7]" has become "[[PR]]" and "[#1, #2]" "[[PR], [PR]]": the wiki reads "[[" as a link to a missing page
+    placeholder = r"\[(?:agent|branch|PR|author)\]"
+    redacted = re.sub(rf"\[+({placeholder})\]+", r"\1", redacted)
+    return re.sub(rf"\[+(?={placeholder})", "", redacted)
 
 
 # ── Agent calls ──────────────────────────────────────────────────────────────
@@ -242,6 +247,7 @@ def _write_adr(root_cause: str, incident_count: int, body: str, dry_run: bool) -
 
     DECISIONS_DIR.mkdir(parents=True, exist_ok=True)
     path.write_text(content)
+    link_in_index(path)
     print(f"✅ Wrote {display_path}")
     return path
 

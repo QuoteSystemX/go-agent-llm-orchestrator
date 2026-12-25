@@ -190,6 +190,15 @@ class TestRedaction(unittest.TestCase):
         self.assertNotIn("artur@example.com", out)
         self.assertNotIn("someone@example.com", out)
 
+    @patch('orchestration.blameless_retro._known_agent_names', return_value=["debugger"])
+    def test_bracketed_names_do_not_become_wikilinks(self, _mock):
+        out = retro.redact_blameless("The [debugger] saw [PR 7] on [fix/inc-1] by [a@example.com].")
+        self.assertEqual(out, "The [agent] saw [PR] on [branch] by [author].")
+        for text in ("[#12, #13]", "[debugger/debugger]", "[PR 7 by debugger]", "[[debugger]]", "[[debugger|name]]"):
+            with self.subTest(text):
+                self.assertNotIn("[[", retro.redact_blameless(text))
+        self.assertEqual(retro.redact_blameless("[PR #12](url)"), "[PR](url)")
+
     @patch('orchestration.blameless_retro._known_agent_names', return_value=[])
     def test_preserves_unrelated_text(self, _mock):
         text = "The root cause was a missing default timeout in the HTTP client."

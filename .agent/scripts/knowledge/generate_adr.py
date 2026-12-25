@@ -27,6 +27,8 @@ except ImportError:
     sys.path.append(str(Path(__file__).resolve().parent.parent))
     from lib.paths import REPO_ROOT
 
+from lib.wiki_page import save_page
+
 ADR_DIR = REPO_ROOT / "wiki" / "decisions"
 
 def generate_adr(title: str, context: str, decision: str):
@@ -40,7 +42,8 @@ def generate_adr(title: str, context: str, decision: str):
         nums = [int(re.search(r'ADR-(\d+)', f.name).group(1)) for f in existing if re.search(r'ADR-(\d+)', f.name)]
         if nums: next_num = max(nums) + 1
     
-    filename = f"ADR-{next_num:03d}-{title.lower().replace(' ', '-')}.md"
+    slug = re.sub(r"[^\w]+", "-", title.lower()).strip("-") or "untitled"
+    filename = f"ADR-{next_num:03d}-{slug}.md"
     path = ADR_DIR / filename
     
     content = f"""# ADR-{next_num:03d}: {title}
@@ -60,8 +63,7 @@ def generate_adr(title: str, context: str, decision: str):
 - [ ] Implementation completed
 """
     
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(content)
+    save_page(path, content, title=f"ADR-{next_num:03d}: {title}", tags=["project"], status="proposed")
     
     return f"✅ ADR created: {path}"
 

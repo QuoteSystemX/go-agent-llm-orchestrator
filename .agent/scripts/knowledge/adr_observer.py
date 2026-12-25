@@ -39,6 +39,8 @@ except ImportError:
     from lib.common import load_json_safe
 
 BUS_FILE = BUS_DIR / "context.json"
+from lib.wiki_page import link_in_index
+
 DECISIONS_DIR = REPO_ROOT / "wiki" / "decisions"
 TEMPLATES_DIR = REPO_ROOT / ".agent" / "wiki-templates"
 WIKI_DIR = REPO_ROOT / "wiki"
@@ -163,7 +165,8 @@ def process_bus_events() -> bool:
         print(f"🌟 Reacting to approved verdict on Context Bus: '{plan_id}'...")
 
         next_num = _find_next_num()
-        filename = f"ADR-{next_num:03d}-{plan_id.lower().replace('_', '-').replace(' ', '-')}.md"
+        slug = re.sub(r"[\W_]+", "-", plan_id.lower()).strip("-") or "untitled"
+        filename = f"ADR-{next_num:03d}-{slug}.md"
         path = DECISIONS_DIR / filename
 
         # Compile transcript section
@@ -217,6 +220,7 @@ plan_ref: {plan_id}
 """
 
         path.write_text(adr_body, encoding="utf-8")
+        link_in_index(path)
         print(f"📝 Published new ADR to: {path}")
 
         # Trigger Wiki Re-assembly and Link Synchronization

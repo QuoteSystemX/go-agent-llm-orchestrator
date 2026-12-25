@@ -23,6 +23,8 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from lib.wiki_page import save_page
+
 logger = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).parent.parent.parent.parent
@@ -77,7 +79,7 @@ def create_adr_draft(filename):
     # Ensure the filename is mentioned for drift_detector
     content += f"\n\n**Related Component:** `{filename}`\n"
     
-    adr_path.write_text(content, encoding='utf-8')
+    save_page(adr_path, content, title=f"ADR: Change in {filename}", tags=["project"], status="draft")
     return adr_path, None
 
 def main() -> None:

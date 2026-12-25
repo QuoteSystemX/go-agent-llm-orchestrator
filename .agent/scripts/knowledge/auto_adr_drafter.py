@@ -18,6 +18,7 @@ import sys
 import datetime
 from pathlib import Path
 from lib.llm_client import query_llm_safe
+from lib.wiki_page import save_page
 
 def draft_adr(conflict_desc: str) -> str:
     print(f"⚖️  Drafting Autonomous ADR to resolve conflict: '{conflict_desc}'...")
@@ -137,8 +138,7 @@ We will accept these structural changes and document them in the architecture ca
                 lines = lines[:-1]
             content = "\n".join(lines).strip()
             
-    with open(adr_path, "w", encoding="utf-8") as f:
-        f.write(content)
+    save_page(adr_path, content, title=f"ADR-{adr_id}: Auto Resolved", tags=["project"], status="proposed")
         
     print(f"✅ ADR-{adr_id} DRAFTED: {adr_path}")
     return content

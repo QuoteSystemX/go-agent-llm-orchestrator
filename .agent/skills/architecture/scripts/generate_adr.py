@@ -16,6 +16,9 @@ def get_repo_root() -> Path:
 REPO_ROOT = get_repo_root()
 ADR_DIR = REPO_ROOT / "wiki" / "decisions"
 
+sys.path.append(str(REPO_ROOT / ".agent" / "scripts"))
+from lib.wiki_page import save_page  # noqa: E402
+
 TEMPLATE = """# ADR-{id}: {title}
 
 *   **Status**: Proposed
@@ -91,8 +94,7 @@ def generate_adr(title):
         date=datetime.now().strftime("%Y-%m-%d")
     )
 
-    with open(filepath, "w") as f:
-        f.write(content)
+    save_page(filepath, content, title=f"ADR-{next_id:03d}: {title}", tags=["project"], status="proposed")
 
     print(f"✅ Created ADR: {filepath.relative_to(REPO_ROOT)}")
 

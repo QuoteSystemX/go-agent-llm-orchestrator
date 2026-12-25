@@ -27,6 +27,7 @@ class TestSagesWikiAdrPublication(unittest.TestCase):
         self.wiki_dir = self.test_root / "wiki"
         self.decisions_dir = self.wiki_dir / "decisions"
         self.decisions_dir.mkdir(parents=True)
+        (self.decisions_dir / "_index.md").write_text("# Decisions\n")
 
         self.fragments_dir = self.wiki_dir / "fragments" / "core"
         self.fragments_dir.mkdir(parents=True)
@@ -131,6 +132,7 @@ class TestSagesWikiAdrPublication(unittest.TestCase):
         # 3. Assert ADR file is created under wiki/decisions/
         generated_adrs = list(self.decisions_dir.glob("ADR-*.md"))
         self.assertEqual(len(generated_adrs), 1, "Should create exactly one ADR file.")
+        self.assertIn(f"- [[{generated_adrs[0].stem}]]", (self.decisions_dir / "_index.md").read_text())
         
         adr_file = generated_adrs[0]
         self.assertIn("test-session-sharding", adr_file.name)

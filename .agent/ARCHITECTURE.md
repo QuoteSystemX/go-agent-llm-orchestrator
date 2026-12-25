@@ -525,6 +525,8 @@ Master validation scripts that orchestrate skill-level scripts.
 | `personality_adapter.py` | Style & DNA adaptation         | User stylistic alignment  |
 | `requirement_expander.py` | Hybrid knowledge expansion     | /prd, /architecture      |
 | `auto_adr_drafter.py`  | Autonomous ADR drafting        | Phase 3 Architecture     |
+| `wiki_report.py`       | Saves a scheduled report from stdin to `wiki/archive/` with front matter and an index link | self-driving-ops.yml, monthly-efficiency.yml |
+| `lib/wiki_page.py`     | Front matter and index link for every script that writes a wiki page | Imported by `wiki_report.py`, `quality_tracker.py` and the ADR scripts |
 | `bin/browser-bridge`    | Browser connectivity manager     | Every web/browser task   |
 | `output_bridge.py`     | Agent output validator & Red-Team Gate | Optional, by hand        |
 | `guardrail_middleware.py` | Extensible GuardrailPipeline — composes check functions with halt_on_fail semantics | When `output_bridge.py` is run |

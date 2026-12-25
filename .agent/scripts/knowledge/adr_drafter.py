@@ -28,6 +28,8 @@ try:
 except ImportError:
     REPO_ROOT = Path(__file__).resolve().parents[3]
 
+from lib.wiki_page import save_page
+
 # Configuration
 ADR_DIR = REPO_ROOT / "wiki" / "decisions"
 WORKSPACE_ROOT = Path(".")
@@ -126,8 +128,7 @@ DRAFT (Proposed by Archivist)
 - **Detected At**: {datetime.now().isoformat()}
 - **Suggested By**: Archivist Agent
 """
-        with open(filepath, 'w', encoding='utf-8') as f:
-            f.write(content)
+        save_page(filepath, content, title=f"ADR-{adr_id}: {dec['title']}", tags=["project"], status="draft")
         drafted_files.append(str(filepath))
         next_id += 1
 

@@ -56,6 +56,8 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+from lib.wiki_page import front_matter
+
 REPO_ROOT  = Path(__file__).parent.parent.parent.parent
 DATA_DIR = REPO_ROOT / ".agent" / "data"
 
@@ -243,7 +245,8 @@ def build_report(events: list[dict], repo: str) -> str:
         "> are flagged for prompt/skill review.",
     ]
 
-    return "\n".join(lines) + "\n"
+    header = front_matter("Agent Quality Scores", ["project", "auto-generated"], "active")
+    return header + "\n".join(lines) + "\n"
 
 
 # ---------------------------------------------------------------------------
