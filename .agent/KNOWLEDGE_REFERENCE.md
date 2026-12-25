@@ -79,7 +79,7 @@ on the end user → Arbitrator synthesizes a final verdict.
 `/council-of-sages`, `/agent-arena`, `/true-arena`, `/hidden-war-room` and `/squad` start the Python scripts of
 `.agent/scripts/orchestration`; the scripts run from a terminal just as well. There is one engine: the former copies in
 `.claude/workflows/*.js` were removed. Each turn is recorded while the script runs, in `.agent/bus/debates/<run id>.jsonl`
-(`context/debate_events.py`), and the mod `debate-pane` of `prompt-library` shows it. The format is described there in
+(`context/debate_events.py`), and the mod `.claude/skills/debate-pane` shows it (`/debates`). The format is described in `prompt-library`,
 `wiki/knowledge/bus_protocol.md` → "Debate events".
 
 ## Autonomous SRE & Resilience (War Room)

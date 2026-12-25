@@ -1,0 +1,6 @@
+{
+  "name": "debate-pane",
+  "version": "0.1.0",
+  "description": "A pane that follows the debates recorded in .agent/bus/debates/ (/debates)",
+  "types": "./types/index.d.ts"
+}

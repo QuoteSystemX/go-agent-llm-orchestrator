@@ -125,3 +125,7 @@
 | `.agent/scripts/health/catalog_size_check.py` | Fails when .agent/ARCHITECTURE.md outgrows its size limit. |
 | `.agent/scripts/dev/validate_task.py` | validate_task.py — checks task cards against .agent/wiki-templates/TASK_CARD.md. |
 | `.agent/scripts/context/debate_events.py` | Debate Events — writes the live progress of multi-agent debates to `.agent/bus/debates/`, one append-only JSONL file per run. |
+| `.claude/skills/debate-pane/hooks/register.tsx` | Debate pane, a Claude Code mod distributed from `prompt-library` (change it only there): `/debates` and the pane that opens when a debate starts. |
+| `.claude/skills/debate-pane/hooks/debates.ts` | Debate pane: reads the events of one debate and tells real answers of models from stubs. |
+| `.claude/skills/debate-pane/hooks/readable.ts` | Debate pane: turns the JSON answers of the roles into headings and lists. |
+| `.claude/skills/debate-pane/types/index.d.ts` | Debate pane: types of its state. |
